@@ -200,16 +200,19 @@ async function serve(req) {
   if (!f.startsWith(UI()) || !fs.existsSync(f)) return send('', 'text/plain', 404);
   return send(fs.readFileSync(f), MIME[path.extname(f).toLowerCase()]);
 }
+const ICON = path.join(__dirname, 'build', 'icon.png');   // made by the build from app-logo-pic/; missing = no logo uploaded
 function makeWindow(hidden) {
   win = new BrowserWindow({ width: 460, height: 900, minWidth: 380, minHeight: 600, backgroundColor: '#000000', title: 'Liquid Stats', show: !hidden, autoHideMenuBar: true,
-    icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: false } });
+    ...(fs.existsSync(ICON) ? { icon: ICON } : {}), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: false } });
   win.loadURL('ls://app/index.html');
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });   // the tracker keeps going in the tray
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
 function makeTray() {
   try {
-    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 }));
+    // your app logo, or (none uploaded yet) the program's own default icon
+    tray = new Tray(fs.existsSync(ICON) ? nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }) : nativeImage.createEmpty());
+    if (!fs.existsSync(ICON)) app.getFileIcon(process.execPath, { size: 'small' }).then(im => { try { tray.setImage(im); } catch (e) { } }).catch(() => { });
     tray.setToolTip('Liquid Stats: tracking what plays');
     tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Liquid Stats', click: () => { win.show(); win.focus(); } }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
     tray.on('click', () => { win.show(); win.focus(); });
