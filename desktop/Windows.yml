@@ -83,11 +83,18 @@ jobs:
           if not (pick and pick.is_file()):
               pics = [p for p in d.glob('*') if p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp')] if d.is_dir() else []
               pick = max(pics, key=lambda p: p.stat().st_mtime) if pics else None
+          # desktop/build/ is not in the repo (.gitignore has build/), so it is made here, and there is ALWAYS an icon:
+          # your newest app logo; without one, the phone app's launcher icon; without that, a plain dark tile
+          out = pathlib.Path('desktop/build'); out.mkdir(parents=True, exist_ok=True)
+          if not pick:
+              mip = pathlib.Path('app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')
+              if mip.is_file(): pick = mip; print('no app logo uploaded: using the phone app icon')
           if pick:
-              im = Image.open(pick); im.seek(0); im = im.convert('RGBA'); s = max(im.size)
-              sq = Image.new('RGBA', (s, s), (0, 0, 0, 0)); sq.paste(im, ((s - im.width) // 2, (s - im.height) // 2))
-              sq.resize((512, 512), Image.LANCZOS).save('desktop/build/icon.png'); print('icon from', pick)
-          else: print('no app logo: the built-in icon is used')
+              im = Image.open(pick); im.seek(0); im = im.convert('RGBA'); s = min(im.size)
+              im = im.crop(((im.width - s) // 2, (im.height - s) // 2, (im.width - s) // 2 + s, (im.height - s) // 2 + s))   # a square from the middle, like the APK
+              im.resize((512, 512), Image.LANCZOS).save(out / 'icon.png'); print('icon from', pick)
+          else:
+              Image.new('RGBA', (512, 512), (20, 20, 24, 255)).save(out / 'icon.png'); print('no logo anywhere: a plain icon (upload one to app-logo-pic/)')
           PY
       - name: Build the Windows installer
         id: exe
@@ -96,8 +103,10 @@ jobs:
           printf '{"build":%s,"repo":"%s","branch":"%s"}\n' "$BUILD" "$GITHUB_REPOSITORY" "${{ github.event.repository.default_branch }}" > desktop/build-info.json
           cd desktop
           npm ci
-          npx electron-builder --win nsis --x64 --publish never
-          SRC=$(ls out/Liquid-Stats-Setup*.exe | head -1); [ -n "$SRC" ] || { echo "::error::electron-builder made no .exe"; exit 1; }
+          # no auto-update files and no GitHub lookup inside electron-builder: the workflow publishes the installer itself (below).
+          # GH_TOKEN is hidden from it: with a token it tries to publish to GitHub by itself and crashed ("Cannot read properties of null (reading 'channel')").
+          env -u GH_TOKEN -u GITHUB_TOKEN npx electron-builder --win nsis --x64 --publish never
+          SRC=$(ls out/Liquid-Stats-Setup*.exe | grep -vi uninstaller | head -1)   # never the uninstaller that electron-builder leaves next to it; [ -n "$SRC" ] || { echo "::error::electron-builder made no .exe"; exit 1; }
           mkdir -p "$RUNNER_TEMP/rel"; EXE="Liquid-Stats-Setup-$BUILD.exe"
           cp "$SRC" "$RUNNER_TEMP/rel/$EXE"; cp "$SRC" "$RUNNER_TEMP/rel/Liquid-Stats-Setup.exe"
           cd "$RUNNER_TEMP/rel"

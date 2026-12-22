@@ -24,6 +24,7 @@
     "files": ["main.cjs", "preload.cjs", "build-info.json", "lib/**", "app/**", "build/*.png", "package.json"],
     "extraResources": [{ "from": "lib/smtc.ps1", "to": "smtc.ps1" }],
     "asar": true,
+    "publish": null,
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
     "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "shortcutName": "Liquid Stats" }
   }

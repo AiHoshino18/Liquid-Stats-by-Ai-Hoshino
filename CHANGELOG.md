@@ -8,7 +8,7 @@
 - **A debug log you can read.** `adb logcat -s LiquidStats` (or More › About & credits › Copy diagnostics) says which players were found, whether each is tracked, every play saved, whether it counted, and why something was left out (an ad, a podcast, shorter than 5 s, the same song in two apps).
 - **New logo and splash** (Ai Hoshino ★), sharper (upscaled 4×): in the launcher icon, About, the share picture, and every setup step picture (the Notification access one still said Liquid Notch).
 - **Credits like Liquid Dark:** More › About & credits shows ♥︎★ Ai Hoshino with a red heart and a black star.
-- **Windows build:** the app icon now really comes from your newest app logo (the workflow looked for the wrong field and fell back to the newest file by date).
+- **Windows build fixed:** it no longer crashes at the end with "Cannot read properties of null (reading 'channel')" (electron-builder tried to publish to GitHub by itself; the workflow does that). The app icon now really comes from your newest app logo (the workflow looked for the wrong field), and the build never fails over the icon: without an uploaded logo it uses the phone app's icon (it used to stop with "No such file or directory: desktop/build/icon.png").
 
 ## 10.0: every music app, counted honestly, on your phone and your PC
 
