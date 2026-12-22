@@ -1,0 +1,223 @@
+# Liquid Stats build. On GitHub this file is .github/workflows/liquid-stats.yml (you keep it as Android.yml). A project zip never replaces it: paste a new one by hand.
+# What it does, every push and by hand (Actions > Liquid Stats build > Run workflow):
+#   1. A project zip in the repo root (any name) is unpacked over the repo and removed. Keystore files are never taken in.
+#   2. The picture folders (*-pic) get their latest.json / pics.json, so open apps show a new upload within a second or two.
+#   3. When the app changed (code, build files, version, app logo): JavaScript and Java tests, the launcher icon from app-logo-pic/,
+#      a signed APK (your Ai Hoshino key from the two secrets), the "latest" release and update/latest.json, which every open app reads.
+#   4. The website (docs/) on GitHub Pages. It never blocks the APK.
+# Then "Liquid Stats Windows" (Windows.yml) builds the PC installer by itself.
+# Needs: Settings > Actions > General > Workflow permissions > Read and write; secrets KEYSTORE_BASE64 and KEYSTORE_PASSWORD;
+# Settings > Pages > Source: GitHub Actions (for the website).
+name: Liquid Stats build
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+    inputs:
+      resend:
+        description: "Show a picture again to everybody (the newest one in that folder)"
+        type: choice
+        default: nothing
+        options: [nothing, all, notification popup, update popup, splash, background allow, background activity, notification access, credits, app logo, stats banner]
+      force:
+        description: "Build a new APK even if nothing changed"
+        type: boolean
+        default: false
+concurrency: { group: "liquid-stats-${{ github.ref }}", cancel-in-progress: false }
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+env:
+  GRADLE_VERSION: "8.11.1"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      website: ${{ steps.site.outputs.go }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Who saves
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Unpack a project zip
+        id: unzip
+        run: |
+          set -euo pipefail
+          Z=$(git ls-files | grep -E '^[^/]+\.zip$' | while read -r f; do printf '%s\t%s\n' "$(git log -1 --format=%ct -- "$f")" "$f"; done | sort -n | tail -1 | cut -f2- || true)
+          if [ -z "$Z" ]; then echo "No project zip in the root: nothing to unpack."; exit 0; fi
+          echo "Unpacking $Z"
+          T="$RUNNER_TEMP/zip"; rm -rf "$T"; mkdir -p "$T"; unzip -q -o "$Z" -d "$T"
+          R="$T"; if [ ! -f "$R/settings.gradle" ]; then D=$(find "$T" -maxdepth 3 -name settings.gradle -printf '%h\n' | head -1); [ -n "$D" ] && R="$D"; fi
+          if [ ! -f "$R/settings.gradle" ]; then echo "::error::$Z is not a Liquid Stats project (no settings.gradle inside)."; exit 1; fi
+          # never take in a signing key or a password file, whatever the zip holds
+          find "$R" \( -iname '*.jks' -o -iname '*.p12' -o -iname '*.keystore' -o -iname 'KEYSTORE*' -o -iname '*password*.txt' \) -print -delete | sed 's/^/left out: /'
+          rm -rf "$R/.github" "$R/.git"
+          # the code folders are replaced as a whole (removed files go too); picture folders and everything else are merged, so your uploads stay
+          for d in app desktop tests tools; do [ -d "$R/$d" ] && git rm -r -q --ignore-unmatch "$d" && rm -rf "$d"; done
+          cp -a "$R/." .
+          git rm -q --cached "$Z" || true; rm -f "$Z"
+          git add -A
+          git commit -q -m "Unpack $Z" && echo "changed=yes" >> "$GITHUB_OUTPUT" || echo "Nothing new in the zip."
+      - name: Is there a project?
+        id: proj
+        run: |
+          if [ -f settings.gradle ] && [ -f app/build.gradle ]; then echo "ok=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::No project yet. Upload the Liquid Stats zip (Add file > Upload files)."; echo "ok=no" >> "$GITHUB_OUTPUT"; fi
+      - name: No signing key in the repo
+        if: steps.proj.outputs.ok == 'yes'
+        run: |
+          BAD=$(git ls-files | grep -iE '\.(jks|p12|keystore)$|(^|/)KEYSTORE[^/]*$|(^|/)[^/]*password[^/]*\.txt$' || true)
+          if [ -n "$BAD" ]; then echo "::error::Remove these from the repo (they belong only in the secrets): $BAD"; exit 1; fi
+      - name: Pictures (latest.json and pics.json)
+        if: steps.proj.outputs.ok == 'yes'
+        run: |
+          set -euo pipefail
+          RS="${{ inputs.resend || 'nothing' }}"
+          SENT=""
+          for d in *-pic; do
+            if [ -f "$d/resend.txt" ]; then git rm -q "$d/resend.txt"; SENT="$SENT $d"; fi
+          done
+          CH=$(python3 tools/pics.py "$RS")
+          # resend.txt in a folder: that folder's picture gets a new stamp, so every phone shows it once more
+          for d in $SENT; do python3 tools/resend_pic.py "$d"; done
+          [ -n "$SENT" ] && python3 tools/pics.py nothing >/dev/null
+          echo "folders changed: ${CH:-none}"
+          git add -A -- '*-pic' pics.json 2>/dev/null || git add -A
+          git commit -q -m "Pictures: ${CH:-resend}" || echo "No picture changes."
+      - name: Save the unpacked project and the pictures
+        if: steps.proj.outputs.ok == 'yes'
+        run: |
+          for i in 1 2 3 4 5; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep $((i * 3)); done
+      - name: Did the app change?
+        id: need
+        if: steps.proj.outputs.ok == 'yes'
+        run: |
+          set -euo pipefail
+          FP=$(bash tools/fingerprint.sh); echo "fp=$FP" >> "$GITHUB_OUTPUT"
+          DEF="${{ github.event.repository.default_branch }}"
+          if [ "$GITHUB_REF_NAME" != "$DEF" ]; then echo "::notice::Branch $GITHUB_REF_NAME: tests and a build only; the APK is published from $DEF."; fi
+          OLD=""; if gh release download latest -p android-build.txt -O "$RUNNER_TEMP/old.txt" --clobber >/dev/null 2>&1; then OLD=$(tr -d '\r\n' < "$RUNNER_TEMP/old.txt"); fi
+          if [ "$OLD" = "$FP" ] && [ "${{ inputs.force }}" != "true" ]; then echo "::notice::The published APK is already this app ($FP). Nothing to build."; echo "go=no" >> "$GITHUB_OUTPUT"
+          else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v7
+        if: steps.need.outputs.go == 'yes'
+        with: { node-version: 22 }
+      - name: JavaScript tests
+        if: steps.need.outputs.go == 'yes'
+        run: npm test
+      - uses: actions/setup-java@v6
+        if: steps.need.outputs.go == 'yes'
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.need.outputs.go == 'yes'
+        with: { gradle-version: "${{ env.GRADLE_VERSION }}" }
+      - name: Signing key (Ai Hoshino)
+        if: steps.need.outputs.go == 'yes'
+        env:
+          KS64: ${{ secrets.KEYSTORE_BASE64 }}
+          KSPW: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KS64" ] || [ -z "$KSPW" ]; then echo "::error::Add the secrets KEYSTORE_BASE64 and KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions)."; exit 1; fi
+          printf '%s' "$KS64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/ks.p12" || { echo "::error::KEYSTORE_BASE64 is not valid base64: paste all of KEYSTORE_BASE64.txt."; exit 1; }
+          PW=$(printf '%s' "$KSPW" | tr -d '\r\n')
+          LIST=$(keytool -list -keystore "$RUNNER_TEMP/ks.p12" -storetype PKCS12 -storepass "$PW" 2>&1) || { echo "::error::KEYSTORE_PASSWORD does not open the key (copy KEYSTORE_PASSWORD.txt exactly, nothing more)."; exit 1; }
+          # the key's own name: "ai hoshino" (or the older "liquid dark"; same key, same signature)
+          AL=$(printf '%s\n' "$LIST" | grep -i 'PrivateKeyEntry' | head -1 | sed 's/,.*//')
+          [ -n "$AL" ] || { echo "::error::The key store has no private key."; exit 1; }
+          echo "signing with the key named: $AL"
+          { echo "LN_KEYSTORE=$RUNNER_TEMP/ks.p12"; echo "LN_STORE_PASSWORD=$PW"; echo "LN_KEY_ALIAS=$AL"; } >> "$GITHUB_ENV"
+          echo "::add-mask::$PW"
+      - name: Launcher icon from app-logo-pic/
+        if: steps.need.outputs.go == 'yes'
+        run: python3 -m pip install --quiet pillow && python3 tools/app_icon.py
+      - name: Version
+        id: ver
+        if: steps.need.outputs.go == 'yes'
+        run: |
+          set -euo pipefail
+          # versionCode always rises: the date in seconds, or one more than the published one
+          CUR=$(python3 -c "import json; print(int(json.load(open('update/latest.json')).get('versionCode', 0)))" 2>/dev/null || echo 0)
+          V=$(date -u +%s); [ "$V" -le "$CUR" ] && V=$((CUR + 1))
+          N=$(tr -d '\r\n ' < version.txt 2>/dev/null || echo 1.0)
+          echo "code=$V" >> "$GITHUB_OUTPUT"; echo "name=$N" >> "$GITHUB_OUTPUT"; echo "versionCode $V, versionName $N"
+      - name: Java tests and the signed APK
+        if: steps.need.outputs.go == 'yes'
+        run: gradle --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease -PvCode=${{ steps.ver.outputs.code }} -PvName=${{ steps.ver.outputs.name }}
+      - name: Check the APK
+        id: apk
+        if: steps.need.outputs.go == 'yes'
+        run: |
+          set -euo pipefail
+          A=$(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1)
+          [ -n "$A" ] || { echo "::error::No signed APK was made."; exit 1; }
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$A" | grep -m1 'SHA-256' || { echo "::error::The APK is not signed."; exit 1; }
+          cp "$A" "$RUNNER_TEMP/liquid-stats.apk"; echo "file=$RUNNER_TEMP/liquid-stats.apk" >> "$GITHUB_OUTPUT"
+      - name: Publish on the "latest" release and tell every phone
+        if: steps.need.outputs.go == 'yes' && github.ref_name == github.event.repository.default_branch
+        run: |
+          set -euo pipefail
+          V=${{ steps.ver.outputs.code }}; N=${{ steps.ver.outputs.name }}; F="${{ steps.apk.outputs.file }}"
+          cd "$RUNNER_TEMP"; NUM="liquid-stats-$V.apk"; cp "$F" "$NUM"
+          SHA=$(sha256sum "$NUM" | cut -d' ' -f1); SIZE=$(stat -c %s "$NUM")
+          echo "${{ steps.need.outputs.fp }}" > android-build.txt
+          gh release view latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create latest -R "$GITHUB_REPOSITORY" --title "Latest build" --latest --notes "Newest build."
+          gh release edit latest -R "$GITHUB_REPOSITORY" --title "Liquid Stats $N" --latest
+          gh release upload latest -R "$GITHUB_REPOSITORY" "$NUM" liquid-stats.apk android-build.txt --clobber
+          # keep only the newest numbered APK (the Windows files are never touched)
+          { gh release view latest -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -E '^liquid-stats-[0-9]+\.apk$' | grep -vxF "$NUM" || true; } | while read -r old; do gh release delete-asset latest "$old" -R "$GITHUB_REPOSITORY" --yes || true; done
+          cd "$GITHUB_WORKSPACE"
+          NOTES=$(python3 - <<'PY'
+          import re
+          try: s = open('CHANGELOG.md', encoding='utf-8').read()
+          except Exception: s = ''
+          parts = re.split(r'\n## ', '\n' + s)
+          print((parts[1] if len(parts) > 1 else 'A new version of Liquid Stats.').strip()[:1500])
+          PY
+          )
+          mkdir -p update
+          python3 - "$V" "$N" "https://github.com/$GITHUB_REPOSITORY/releases/download/latest/$NUM" "$SHA" "$SIZE" "$NOTES" <<'PY'
+          import json, sys
+          v, n, url, sha, size, notes = sys.argv[1:7]
+          json.dump({"versionCode": int(v), "versionName": n, "apk": url, "sha256": sha, "size": int(size), "notes": notes}, open('update/latest.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+          PY
+          git add update/latest.json; git commit -q -m "Liquid Stats $N ($V)"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep $((i * 3)); done
+          {
+            echo "### Liquid Stats $N"
+            echo "- APK: **Releases > Latest build > liquid-stats.apk** (versionCode $V)"
+            echo "- Open apps find it within a second and offer the update."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Website files
+        id: site
+        if: steps.proj.outputs.ok == 'yes' && github.ref_name == github.event.repository.default_branch
+        run: |
+          set -euo pipefail
+          [ -f docs/index.html ] || { echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; }
+          OWNER=${GITHUB_REPOSITORY%%/*}; NAME=${GITHUB_REPOSITORY#*/}; URL="https://${OWNER,,}.github.io/$NAME/"
+          rm -rf "$RUNNER_TEMP/site"; cp -r docs "$RUNNER_TEMP/site"
+          [ -d website-verify ] && cp website-verify/* "$RUNNER_TEMP/site/" 2>/dev/null || true
+          printf '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s</loc><lastmod>%s</lastmod></url></urlset>\n' "$URL" "$(date -u +%F)" > "$RUNNER_TEMP/site/sitemap.xml"
+          printf 'User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n' "$URL" > "$RUNNER_TEMP/site/robots.txt"
+          sed -i "s#https://github.com/[A-Za-z0-9_.-]*/[A-Za-z0-9_.-]*#https://github.com/$GITHUB_REPOSITORY#g" "$RUNNER_TEMP/site/index.html" || true
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+          { echo "### Website"; echo "- Page: $URL"; echo "- Sitemap: ${URL}sitemap.xml"; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.site.outputs.go == 'yes'
+        with: { path: "${{ runner.temp }}/site" }
+  website:
+    needs: build
+    if: needs.build.outputs.website == 'yes'
+    runs-on: ubuntu-latest
+    continue-on-error: true   # the website never blocks the APK
+    environment: { name: github-pages, url: "${{ steps.dep.outputs.page_url }}" }
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: dep
