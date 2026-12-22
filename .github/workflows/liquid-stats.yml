@@ -201,6 +201,12 @@ jobs:
         run: |
           set -euo pipefail
           [ -f docs/index.html ] || { echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; }
+          # Pages must be switched on once (Settings > Pages > Source: GitHub Actions). Until then the website is skipped quietly instead of failing.
+          if ! gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then
+            echo "::notice::Website skipped: GitHub Pages is not on yet. Settings > Pages > Source: GitHub Actions, then run this workflow again."
+            { echo "### Website"; echo "- Not published yet: turn on **Settings > Pages > Source: GitHub Actions**, then Actions > Liquid Stats build > Run workflow."; } >> "$GITHUB_STEP_SUMMARY"
+            echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           OWNER=${GITHUB_REPOSITORY%%/*}; NAME=${GITHUB_REPOSITORY#*/}; URL="https://${OWNER,,}.github.io/$NAME/"
           rm -rf "$RUNNER_TEMP/site"; cp -r docs "$RUNNER_TEMP/site"
           [ -d website-verify ] && cp website-verify/* "$RUNNER_TEMP/site/" 2>/dev/null || true
