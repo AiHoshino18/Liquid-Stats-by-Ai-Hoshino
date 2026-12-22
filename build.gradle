@@ -1,0 +1,5 @@
+// Liquid Stats. The Android Gradle Plugin version lives here; the build uses Gradle 8.11.1 (see .github/workflows/liquid-stats.yml).
+plugins { id 'com.android.application' version '8.7.3' apply false }
+
+// sources contain non-English text (artist names in every script)
+subprojects { tasks.withType(JavaCompile).configureEach { options.encoding = "UTF-8" } }

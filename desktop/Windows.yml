@@ -1,0 +1,120 @@
+# Liquid Stats for Windows. On GitHub this file is .github/workflows/windows.yml (you keep it as Windows.yml; the zip has the same file as desktop/Windows.yml).
+# Builds the Windows 10 / 11 app (desktop/, Electron) and puts the installer on the same "latest" release as the APK:
+#   Releases > Latest build > Liquid-Stats-Setup.exe   (plus windows-version.txt and the .sha256 that the Windows app's own update check reads, every second while it is open)
+# It starts by itself after every "Liquid Stats build" run that succeeded (so the project zip is already unpacked), or by hand: Actions > Liquid Stats Windows > Run workflow.
+# GitHub starts it that way only when THIS file is on the repo's default branch (main): add it on main, as .github/workflows/windows.yml.
+# A quick check on Linux runs first: when neither the app's screens nor desktop/ changed (a picture upload, say), it stops there and no Windows machine is started.
+# It never touches the APK, the update manifest, the signing key or any picture folder. Nothing to set up: no key store or password is needed
+# (the Windows installer is not signed, so Windows SmartScreen may say "unknown publisher" the first time: More info > Run anyway).
+name: Liquid Stats Windows
+on:
+  workflow_run:
+    workflows: ["Liquid Stats build"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Build the Windows app even if nothing changed since the last one"
+        type: boolean
+        default: false
+concurrency: { group: "windows-exe", cancel-in-progress: false }
+permissions:
+  contents: write   # only to put the installer on the "latest" release
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      go: ${{ steps.chk.outputs.go }}
+      id: ${{ steps.chk.outputs.id }}
+      code: ${{ steps.chk.outputs.code }}
+      branch: ${{ steps.chk.outputs.branch }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}   # v405d: gh is also run outside the checkout (the installer folder), so it is told the repository
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ github.event.workflow_run.head_branch || github.ref_name }}", fetch-depth: 1 }   # the branch tip: after the build run it holds the unpacked project
+      - name: Is there a new Windows app to build?
+        id: chk
+        run: |
+          echo "branch=${{ github.event.workflow_run.head_branch || github.ref_name }}" >> "$GITHUB_OUTPUT"
+          if [ ! -f desktop/package.json ] || [ ! -f desktop/package-lock.json ]; then
+            echo "::notice::No desktop/ folder in this branch yet (upload a project zip that has it). Nothing to build."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # the Windows app's identity: the app code (same fingerprint as the APK) + every file of desktop/
+          CODE=$(git ls-files -s app/src/main/assets/ui | sha256sum | cut -c1-16)
+          DESK=$(git ls-files -s desktop | sha256sum | cut -c1-16)
+          ID="$CODE-$DESK"; echo "id=$ID" >> "$GITHUB_OUTPUT"; echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          OLD=""
+          if gh release download latest -p windows-build.txt -O "$RUNNER_TEMP/old.txt" --clobber >/dev/null 2>&1; then OLD=$(tr -d '\r\n' < "$RUNNER_TEMP/old.txt"); fi
+          if [ "$OLD" = "$ID" ] && [ "${{ inputs.force }}" != "true" ]; then
+            echo "::notice::The Windows app on the release is already this version ($ID). Nothing to build (Run workflow with force to build anyway)."; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+  windows:
+    needs: check
+    if: needs.check.outputs.go == 'yes'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}   # v405d: gh is also run outside the checkout (the installer folder), so it is told the repository
+    steps:
+      - name: Keep the files exactly as committed (no CRLF), so the app code matches the APK's
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with: { ref: "${{ needs.check.outputs.branch }}", fetch-depth: 1 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: "desktop/package-lock.json" }
+      - name: The app's screens (the same as on the phone)
+        run: rm -rf desktop/app && cp -r app/src/main/assets/ui desktop/app && rm -f desktop/app/mock.js
+      - name: App icon (the newest app logo, like the APK)
+        run: |
+          python -m pip install --quiet pillow
+          python - <<'PY'
+          import json, pathlib
+          from PIL import Image
+          d = pathlib.Path('app-logo-pic'); pick = None
+          try: pick = d / json.load(open(d / 'latest.json'))['file']   # pics.py writes 'file' (it used to read 'name', which never exists, so the newest file by date was used)
+          except Exception: pass
+          if not (pick and pick.is_file()):
+              pics = [p for p in d.glob('*') if p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp')] if d.is_dir() else []
+              pick = max(pics, key=lambda p: p.stat().st_mtime) if pics else None
+          if pick:
+              im = Image.open(pick); im.seek(0); im = im.convert('RGBA'); s = max(im.size)
+              sq = Image.new('RGBA', (s, s), (0, 0, 0, 0)); sq.paste(im, ((s - im.width) // 2, (s - im.height) // 2))
+              sq.resize((512, 512), Image.LANCZOS).save('desktop/build/icon.png'); print('icon from', pick)
+          else: print('no app logo: the built-in icon is used')
+          PY
+      - name: Build the Windows installer
+        id: exe
+        run: |
+          BUILD=$(date -u +%s)
+          printf '{"build":%s,"repo":"%s","branch":"%s"}\n' "$BUILD" "$GITHUB_REPOSITORY" "${{ github.event.repository.default_branch }}" > desktop/build-info.json
+          cd desktop
+          npm ci
+          npx electron-builder --win nsis --x64 --publish never
+          SRC=$(ls out/Liquid-Stats-Setup*.exe | head -1); [ -n "$SRC" ] || { echo "::error::electron-builder made no .exe"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/rel"; EXE="Liquid-Stats-Setup-$BUILD.exe"
+          cp "$SRC" "$RUNNER_TEMP/rel/$EXE"; cp "$SRC" "$RUNNER_TEMP/rel/Liquid-Stats-Setup.exe"
+          cd "$RUNNER_TEMP/rel"
+          sha256sum "$EXE" | cut -d' ' -f1 > "$EXE.sha256"; sha256sum Liquid-Stats-Setup.exe | cut -d' ' -f1 > Liquid-Stats-Setup.exe.sha256
+          echo "${{ needs.check.outputs.id }}" > windows-build.txt; echo "$BUILD" > windows-version.txt
+          echo "exe=$EXE" >> "$GITHUB_OUTPUT"; ls -la
+      - name: Put the installer on the "latest" release
+        run: |
+          cd "$RUNNER_TEMP/rel"; EXE="${{ steps.exe.outputs.exe }}"
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest build" --latest --notes "Newest build."
+          gh release upload latest "$EXE" "$EXE.sha256" --clobber
+          gh release upload latest Liquid-Stats-Setup.exe Liquid-Stats-Setup.exe.sha256 windows-build.txt windows-version.txt --clobber
+          # keep only the newest numbered installer (the APK files are never matched)
+          # (|| true: when there is no older one, grep finds nothing, and with pipefail that alone would fail the step)
+          { gh release view latest --json assets --jq '.assets[].name' | grep -E '^Liquid-Stats-Setup-[0-9]{10}\.exe(\.sha256)?$' | grep -vxF -e "$EXE" -e "$EXE.sha256" || true; } | while read -r old; do gh release delete-asset latest "$old" --yes || true; done
+          {
+            echo "### Liquid Stats for Windows"
+            echo "- Download: **Releases > Latest build > Liquid-Stats-Setup.exe**"
+            echo "- Build $EXE"
+          } >> "$GITHUB_STEP_SUMMARY"

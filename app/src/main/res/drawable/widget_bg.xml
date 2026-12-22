@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Liquid glass card: deep colours behind a soft bright rim -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="26dp" />
+            <gradient android:type="linear" android:angle="315" android:startColor="#F2161A3A" android:centerColor="#F22A1450" android:endColor="#F20E2E3E" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="26dp" />
+            <stroke android:width="1dp" android:color="#40FFFFFF" />
+            <gradient android:type="linear" android:angle="270" android:startColor="#22FFFFFF" android:endColor="#00FFFFFF" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Liquid Stats</string>
+    <string name="w_today">Today: minutes, plays and your song of the day</string>
+    <string name="w_week">Your top artists of the last 7 days</string>
+</resources>

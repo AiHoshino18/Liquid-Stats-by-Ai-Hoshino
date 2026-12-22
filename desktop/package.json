@@ -1,0 +1,30 @@
+{
+  "name": "liquid-stats-desktop",
+  "productName": "Liquid Stats",
+  "version": "10.0.0",
+  "private": true,
+  "description": "Liquid Stats for Windows 10 and 11: tracks what plays on your PC (any player) with the same rules as the phone, the same screens, and sync with the phone.",
+  "author": "Ai Hoshino",
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.liquid.stats.desktop",
+    "productName": "Liquid Stats",
+    "executableName": "Liquid Stats",
+    "artifactName": "Liquid-Stats-Setup-${version}.${ext}",
+    "directories": { "output": "out", "buildResources": "build" },
+    "files": ["main.cjs", "preload.cjs", "build-info.json", "lib/**", "app/**", "build/*.png", "package.json"],
+    "extraResources": [{ "from": "lib/smtc.ps1", "to": "smtc.ps1" }],
+    "asar": true,
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "shortcutName": "Liquid Stats" }
+  }
+}

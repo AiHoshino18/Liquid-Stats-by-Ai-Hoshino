@@ -1,0 +1,10 @@
+{
+  "name": "liquid-stats",
+  "version": "10.0.0",
+  "private": true,
+  "description": "Liquid Stats: listening stats for every music app (Android + Windows). Tests for the shared JavaScript (stats, import / export, Wrapped, the PC tracker).",
+  "type": "module",
+  "license": "MIT",
+  "author": "Ai Hoshino",
+  "scripts": { "test": "node --test \"tests/**/*.test.mjs\"" }
+}

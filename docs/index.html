@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liquid Stats ★ Listening stats for every music app (Android + Windows)</title>
+<meta name="description" content="Liquid Stats is a free, open source listening tracker for Android and Windows: real listening time in every music app, top songs, artists, albums and genres, a page for each, insights and Wrapped. No ads, no account.">
+<meta property="og:title" content="Liquid Stats ★ Listening stats for every music app">
+<meta property="og:description" content="Liquid Stats is a free, open source listening tracker for Android and Windows: real listening time in every music app, top songs, artists, albums and genres, a page for each, insights and Wrapped. No ads, no account.">
+<meta property="og:image" content="social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{
+  "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Liquid Stats", "operatingSystem": "Android 8.0+, Windows 10, Windows 11",
+  "applicationCategory": "MultimediaApplication", "offers": {"@type": "Offer", "price": "0"}, "author": {"@type": "Person", "name": "Ai Hoshino"}, "license": "https://opensource.org/licenses/MIT",
+  "description": "Liquid Stats is a free, open source listening tracker for Android and Windows: real listening time in every music app, top songs, artists, albums and genres, a page for each, insights and Wrapped. No ads, no account.",
+  "image": "social-preview.png"
+}</script>
+<style>
+*{box-sizing:border-box} html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,-apple-system,"Segoe UI",Roboto,system-ui,sans-serif;color:#f5f5f7;line-height:1.55;
+background:radial-gradient(1000px 700px at -10% 0%,rgba(48,209,140,.22),transparent 60%),radial-gradient(900px 700px at 110% 10%,rgba(255,55,95,.24),transparent 60%),radial-gradient(900px 600px at 50% 110%,rgba(120,80,255,.22),transparent 60%),#07070c;background-attachment:fixed}
+a{color:#64D2FF}
+.wrap{max-width:1060px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:24px 0 18px}
+header img{width:108px;height:108px;border-radius:28px;box-shadow:0 18px 50px rgba(0,0,0,.6),0 0 0 1.5px rgba(255,255,255,.12),0 0 50px rgba(191,90,242,.3)}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.05;margin:0;letter-spacing:-1px}
+h1 .g{background:linear-gradient(90deg,#7BFFB2,#64D2FF 35%,#BF5AF2 65%,#FF375F);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:20px;color:rgba(255,255,255,.8);margin:6px 0 0}
+.lead{font-size:18px;color:rgba(255,255,255,.82);max-width:820px}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0 8px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 22px;border-radius:999px;font-weight:700;text-decoration:none;color:#fff;
+background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),var(--b,#0A84FF);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 10px 26px rgba(0,0,0,.35)}
+.btn.ghost{--b:rgba(255,255,255,.08)}
+.glass{border-radius:26px;padding:22px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));box-shadow:inset 0 0 0 1px rgba(255,255,255,.11),inset 1px 1px 0 rgba(255,255,255,.2),0 18px 40px rgba(0,0,0,.35);backdrop-filter:blur(18px)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin:28px 0}
+.shots figure{margin:0} .shots img{width:100%;border-radius:22px;display:block;box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08)}
+.shots figcaption{font-size:13px;color:rgba(255,255,255,.65);text-align:center;margin-top:8px}
+h2{font-size:28px;margin:46px 0 14px;letter-spacing:-.4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.grid .glass h3{margin:0 0 6px;font-size:18px} .grid .glass p{margin:0;color:rgba(255,255,255,.75);font-size:15px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:var(--c);box-shadow:0 0 12px var(--c)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:center} @media(max-width:720px){.two{grid-template-columns:1fr}}
+.two img{width:100%;max-width:420px;border-radius:24px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+ol li,ul li{margin:6px 0}
+details{border-radius:18px;padding:14px 18px;margin:10px 0;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+summary{cursor:pointer;font-weight:700}
+.kw{font-size:13px;color:rgba(255,255,255,.55)}
+footer{margin-top:50px;text-align:center;color:rgba(255,255,255,.7)}
+footer .h{color:#FF6B9A}
+</style>
+</head><body><div class="wrap">
+<header><img src="screenshots/logo.png" alt="Liquid Stats app icon">
+<div><h1><span class="g">Liquid Stats</span> ★</h1><p class="tag">Listening stats for every music app, on Android and Windows. Free, open source, no ads.</p></div></header>
+<p class="lead"><b>Liquid Stats counts what you really listen to, in every music app on your phone and your PC.</b> Spotify, YouTube Music, Apple Music, Liquid Dark, SoundCloud, Deezer, any player: real listening time only, loops on repeat told apart from replays, your top songs, artists, albums and genres for any day, week, month or year, and a page for each of them. I made it quietly, by myself. It keeps your diary of songs, and it never shows it to anyone. (I lie for a living. Not here.)</p>
+<div class="btns"><a class="btn" id="get" href="#install" style="--b:#5E5CE6">Download</a><a class="btn ghost" id="code" href="#install">Source code on GitHub</a></div>
+<p class="kw">No account · no tracking · works offline · Android 8.0+ · Windows 10 / 11 · MIT</p>
+<div class="shots">
+<figure><img src="screenshots/home.png" alt="Liquid Stats home: minutes, plays, listening quality and what is tracking now"><figcaption>Today, this week, this year</figcaption></figure>
+<figure><img src="screenshots/top.png" alt="Liquid Stats top songs with rank changes"><figcaption>Your charts, with rank changes</figcaption></figure>
+<figure><img src="screenshots/artist.png" alt="Liquid Stats artist page"><figcaption>A page for every artist, song, album and genre</figcaption></figure>
+<figure><img src="screenshots/wrapped.png" alt="Liquid Stats Wrapped"><figcaption>Wrapped, for any period</figcaption></figure>
+</div>
+<h2>What it does</h2>
+<div class="grid">
+<div class="glass"><h3><span class="dot" style="--c:#5E5CE6"></span>Every music app</h3><p>On Android through Notification access, on Windows through its own media sessions. Browsers, YouTube, chats and podcasts start off; turn on whatever you play music in (All on / All off too).</p></div>
+<div class="glass"><h3><span class="dot" style="--c:#30D158"></span>Counted honestly</h3><p>Pauses, buffering and mute never count. A play counts after 30 % (or Last.fm's rule). Loops on repeat are plays of their own, with a cap; going back to the start is a replay. The same song in two apps counts once.</p></div>
+<div class="glass"><h3><span class="dot" style="--c:#FF375F"></span>Top everything</h3><p>Songs, artists, albums, genres and apps for a day, week, month, year or all time, by plays or by time, with rank changes and all-time positions.</p></div>
+<div class="glass"><h3><span class="dot" style="--c:#64D2FF"></span>A page for each</h3><p>Plays, minutes, completion, skips, loops, engagement, first and last heard, peak, trend, heatmap, the hours you play it, its top songs and albums, a preview. Rename, merge or hide.</p></div>
+<div class="glass"><h3><span class="dot" style="--c:#FF9F0A"></span>Insights</h3><p>Circadian rhythm, weekly pulse, quality score, mood mix, sessions, new to you, on repeat, streaks, forgotten favourites, your listening personality, records. Share cards in six looks.</p></div>
+<div class="glass"><h3><span class="dot" style="--c:#BF5AF2"></span>Wrapped, any time</h3><p>An animated story of a day, a week, a month, a year or all time, in moving colours.</p></div>
+<div class="glass"><h3><span class="dot" style="--c:#FFD60A"></span>Bring your history</h3><p>Import from Spotify, Apple Music, Last.fm, YouTube Music, ListenBrainz, Tempo, Liquid Dark, Maloja, scrobbler.log and CSV. Export to all of them. Nothing is added twice.</p></div>
+<div class="glass"><h3><span class="dot" style="--c:#0A84FF"></span>Phone and PC</h3><p>The Windows app tracks any player on your PC and keeps the same history as your phone, over your Wi-Fi, signed with a pairing code.</p></div>
+</div>
+<h2 id="install">Install</h2>
+<ol>
+<li>Open the Releases page (the Download button above) and download <b>liquid-stats.apk</b> (Android) or <b>Liquid-Stats-Setup.exe</b> (Windows).</li>
+<li>Android: open it and let your browser install apps. If Play Protect warns you, tap <b>More details › Install anyway</b>: the whole code is public.</li>
+<li>Open Liquid Stats and follow the cards: Notification access (with Android 13's "Restricted setting" shown tap by tap), Run in the background, then your phone's Allow background activity and auto launch.</li>
+<li>Updates come by themselves: an open app finds a new version within a second, downloads it, and opens Android's installer when you tap OK. Your history stays.</li>
+</ol>
+<h2>Questions</h2>
+<details><summary>Is it really free?</summary><p>Yes. Every feature, no ads, no in-app purchases, no account. Open source under the MIT license.</p></details>
+<details><summary>Is my history sent anywhere?</summary><p>No. It stays on your phone, and your PC if you pair it. Only if "Details from the internet" is on, song, artist and album names are looked up on iTunes and Deezer for covers and genres.</p></details>
+<details><summary>Which apps does it track?</summary><p>Every app that tells Android or Windows what it plays: Spotify, YouTube Music, Apple Music, Liquid Dark, SoundCloud, Deezer, JioSaavn, Poweramp, Bitchord, and more.</p></details>
+<details><summary>A song was missed</summary><p>Finish all three setup steps. Strict phones (OnePlus, OPPO, Realme, Xiaomi, Vivo, Samsung) stop apps in the background unless step 3 is done.</p></details>
+<p class="kw">Keywords: music listening stats, listening tracker for Android, Spotify stats, YouTube Music stats, Apple Music stats, top songs, top artists, top albums, top genres, Wrapped any time, Last.fm import, Tempo alternative, Windows music stats.</p>
+<footer>Liquid Stats · made with <span class="h">♡</span> by Ai Hoshino ★ · MIT<br>I love you all. ☆</footer>
+</div></body></html>

@@ -1,0 +1,48 @@
+plugins { id 'com.android.application' }
+
+// Version and repo come from the GitHub workflow (liquid-stats.yml). Local builds get 1 / 1.0.0 and no update repo.
+def vCode = (project.findProperty('vCode') ?: '1').toString().toInteger()
+def vName = (project.findProperty('vName') ?: '1.0.0').toString()
+def repo = System.getenv('GITHUB_REPOSITORY') ?: ''
+def branch = System.getenv('GITHUB_REF_NAME') ?: 'main'
+def ks = System.getenv('LN_KEYSTORE')
+
+android {
+    namespace 'com.liquid.stats'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.liquid.stats'
+        minSdk 26
+        targetSdk 35
+        versionCode vCode
+        versionName vName
+        buildConfigField 'String', 'REPO', "\"${repo}\""
+        buildConfigField 'String', 'BRANCH', "\"${branch}\""
+    }
+    signingConfigs {
+        release {
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('LN_STORE_PASSWORD')
+                keyAlias System.getenv('LN_KEY_ALIAS') ?: 'ai hoshino'
+                keyPassword System.getenv('LN_STORE_PASSWORD')
+                storeType 'pkcs12'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint { checkReleaseBuilds false; abortOnError false }
+    testOptions { unitTests.returnDefaultValues = true }
+}
+
+dependencies { testImplementation 'junit:junit:4.13.2' }

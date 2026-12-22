@@ -1,0 +1,26 @@
+# Liquid Stats changes
+
+## 10.0 update: a sharper listener
+
+- **Players your phone forgot to announce are still counted.** Some phones (ColorOS / OxygenOS, MIUI, One UI) do not always tell apps when a music player starts. Liquid Stats now also finds the player through its music notification, and checks the list of players about once a minute, so songs are not missed.
+- **One listen stays one play.** Many players say "no state" for a moment between songs or while loading; that used to end the play there and split one listen into two. Only a real stop ends it now (on Windows too).
+- **The tracker connects once.** After Android stops and restarts it, it no longer listens twice.
+- **A debug log you can read.** `adb logcat -s LiquidStats` (or More › About & credits › Copy diagnostics) says which players were found, whether each is tracked, every play saved, whether it counted, and why something was left out (an ad, a podcast, shorter than 5 s, the same song in two apps).
+- **New logo and splash** (Ai Hoshino ★), sharper (upscaled 4×): in the launcher icon, About, the share picture, and every setup step picture (the Notification access one still said Liquid Notch).
+- **Credits like Liquid Dark:** More › About & credits shows ♥︎★ Ai Hoshino with a red heart and a black star.
+- **Windows build:** the app icon now really comes from your newest app logo (the workflow looked for the wrong field and fell back to the newest file by date).
+
+## 10.0: every music app, counted honestly, on your phone and your PC
+
+- **Tracks every music app** on Android (Notification access) and every player on Windows 10 / 11 (Windows' media sessions), with the same rules on both.
+- **Accurate:** real listening time only (pauses, buffering and mute don't count), speed-aware, loops and replays told apart, a loop cap, frozen players and wrong lengths caught, two apps playing the same song counted once, nothing lost after a crash.
+- **Top songs, artists, albums, genres and apps** for a day, week, month, year or all time, with rank changes and all-time positions.
+- **A page for every song, artist, album, genre and app** with everything Tempo shows and more: plays, time, completion, skips, loops, engagement, first and last heard, peak, trend, heatmap, hours, top lists, preview. Rename, merge or hide.
+- **Insights:** circadian rhythm, weekly pulse, quality score, mood mix, sessions, new to you, on repeat, streaks, forgotten favourites, personality, records, milestones, share cards in six themes.
+- **Wrapped** for any period, with Liquid Stats' own colours and motion.
+- **Import and export** for Spotify, Apple Music, Last.fm, YouTube Music, ListenBrainz, Tempo, Liquid Dark, Maloja, scrobbler.log and CSV.
+- **Apps to track** with All on / All off; browsers, YouTube, chats, podcasts and audiobooks start off.
+- **Setup like Liquid Dark:** Notification access with Restricted settings and Back buttons, Run in the background, Allow background activity and auto launch, each with your GIF.
+- **Updates like Liquid Dark:** found within a second while the app is open, downloaded by themselves, your GIF and OK, Android's installer.
+- **Windows app** with sync to the phone (signed with a pairing code), backups, and its own updates.
+- Haptics (on / off, strength), levels and badges, backups to Downloads, widgets.
