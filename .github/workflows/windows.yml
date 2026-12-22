@@ -103,8 +103,10 @@ jobs:
           printf '{"build":%s,"repo":"%s","branch":"%s"}\n' "$BUILD" "$GITHUB_REPOSITORY" "${{ github.event.repository.default_branch }}" > desktop/build-info.json
           cd desktop
           npm ci
-          npx electron-builder --win nsis --x64 --publish never
-          SRC=$(ls out/Liquid-Stats-Setup*.exe | head -1); [ -n "$SRC" ] || { echo "::error::electron-builder made no .exe"; exit 1; }
+          # no auto-update files and no GitHub lookup inside electron-builder: the workflow publishes the installer itself (below).
+          # GH_TOKEN is hidden from it: with a token it tries to publish to GitHub by itself and crashed ("Cannot read properties of null (reading 'channel')").
+          env -u GH_TOKEN -u GITHUB_TOKEN npx electron-builder --win nsis --x64 --publish never
+          SRC=$(ls out/Liquid-Stats-Setup*.exe | grep -vi uninstaller | head -1)   # never the uninstaller that electron-builder leaves next to it; [ -n "$SRC" ] || { echo "::error::electron-builder made no .exe"; exit 1; }
           mkdir -p "$RUNNER_TEMP/rel"; EXE="Liquid-Stats-Setup-$BUILD.exe"
           cp "$SRC" "$RUNNER_TEMP/rel/$EXE"; cp "$SRC" "$RUNNER_TEMP/rel/Liquid-Stats-Setup.exe"
           cd "$RUNNER_TEMP/rel"
