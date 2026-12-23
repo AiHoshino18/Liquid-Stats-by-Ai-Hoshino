@@ -167,7 +167,7 @@ public class Main extends Activity {
     String status() {
         StringBuilder s = new StringBuilder("{");
         kv(s, "access", Access.enabled(this)); kv(s, "listener", Watch.access(this)); kv(s, "running", Hub.running());
-        kv(s, "version", BuildConfig.VERSION_NAME); kv(s, "build", BuildConfig.VERSION_CODE); kv(s, "repo", BuildConfig.REPO); kv(s, "maker", Build.MANUFACTURER); kv(s, "model", Build.MODEL); kv(s, "sdk", Build.VERSION.SDK_INT);
+        kv(s, "version", BuildConfig.VERSION_NAME); kv(s, "build", BuildConfig.VERSION_CODE); kv(s, "updCheck", Remote.lastCheck); kv(s, "updErr", Remote.lastErr); kv(s, "updAt", Remote.lastCheckAt); kv(s, "repo", BuildConfig.REPO); kv(s, "maker", Build.MANUFACTURER); kv(s, "model", Build.MODEL); kv(s, "sdk", Build.VERSION.SDK_INT);
         kv(s, "notif", Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS));
         kv(s, "battery", ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()));
         kv(s, "install", getPackageManager().canRequestPackageInstalls()); kv(s, "restricted", restricted());
@@ -196,9 +196,10 @@ public class Main extends Activity {
                     long st = Remote.stamp(Remote.POPUP);
                     if (st > P.l("seenPopup") && Remote.cached(this, Remote.POPUP) != null) send("popup", "{\"stamp\":" + st + ",\"message\":" + Json.quote(Remote.message(Remote.POPUP)) + "}");
                 }).start();
-                if (System.currentTimeMillis() - P.l("lastUpdateCheck") > 3600000L) h.postDelayed(() -> checkUpdate(false), 3000);
+                h.postDelayed(() -> checkUpdate(false), 3000);   // every start looks for a new version (it was once an hour)
                 return "";
             case "now": return Hub.nowJson();
+            case "tracker": return Hub.statusJson(this);
             case "open":
                 switch (arg) {
                     case "access": open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); break;
@@ -219,6 +220,7 @@ public class Main extends Activity {
             case "guide": if (!arg.isEmpty()) h.postDelayed(() -> android.widget.Toast.makeText(this, arg, android.widget.Toast.LENGTH_LONG).show(), 700); return "";   // what to switch on, shown over Settings
             case "ask": if ("notif".equals(arg) && Build.VERSION.SDK_INT >= 33) h.post(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 11)); return "";
             case "pollPics": {   // every second while the app is open: a picture you upload shows right away, a new version is found right away
+                if (update != null && updateApk == null && !downloading.get() && System.currentTimeMillis() - failedAt > 60000) update = null;   // a failed download is tried again a minute later (it used to wait for an app restart)
                 if (!checking && update == null) { checking = true; new Thread(() -> {
                     Parse.Update u = Remote.checkUpdate(); checking = false; if (u == null) return; P.put("lastUpdateCheck", System.currentTimeMillis());
                     if (update != null && update.code == u.code) return;
@@ -351,7 +353,7 @@ public class Main extends Activity {
     }
 
     // ---------------- updates: found, downloaded by itself, then OK ----------------
-    private volatile boolean checking;
+    private volatile boolean checking; private volatile long failedAt;
     void checkUpdate(final boolean user) {
         if (checking) return; checking = true;
         new Thread(() -> {
@@ -370,8 +372,8 @@ public class Main extends Activity {
             try {
                 final int[] last = {-1};
                 File f = Remote.downloadApk(this, u, (done, total) -> { if (total > 0) { int pc = (int) Math.min(99, done * 100 / total); if (pc != last[0]) { last[0] = pc; send("updateProgress", String.valueOf(pc)); } } });
-                updateApk = f; send(f == null ? "updateFailed" : "updateReady", "{}");
-            } catch (Throwable e) { updateApk = null; send("updateFailed", "{}"); }
+                updateApk = f; if (f == null) failedAt = System.currentTimeMillis(); send(f == null ? "updateFailed" : "updateReady", f == null ? "{\"why\":" + Json.quote(Remote.lastErr) + "}" : "{}");
+            } catch (Throwable e) { updateApk = null; failedAt = System.currentTimeMillis(); send("updateFailed", "{}"); }
             finally { downloading.set(false); }
         }, "update").start();
     }

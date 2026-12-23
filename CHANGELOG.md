@@ -2,6 +2,9 @@
 
 ## 10.0 update: a sharper listener
 
+- **The tracker shows itself on Stats.** When nothing plays, the first card says whether the tracker is on, through which switches (Accessibility, Notification access), and which music apps it follows right now. Off = a red card with a Set up button. While a song plays the card names the app ("Tracking now · Spotify").
+- **Updates reach the phone more reliably.** Every start looks for a new version (it was once an hour), a failed download is tried again a minute later (it used to wait until the app was closed and opened), and More › Check for updates shows what the last check found and why a download failed (for example a different signing key).
+- **New screenshots** on the website and in the README.
 - **The playing song's cover no longer blinks.** The Now card on Stats used to be drawn again every second, so its cover flashed back to the letter placeholder each time. Now only the progress line moves; the card is redrawn only when the song changes, and covers that loaded once show at once.
 - **Top, Insights, History and Levels open again.** A code comment had swallowed these pages, so those tabs showed the Stats page.
 - **Delete history down to the hour** (More › Delete history): the last hour, the last 24 hours, today, this week, the last 7 days, this month, the last 30 days, this year, any two dates and times, or everything. Each choice shows how many plays it removes and asks first.

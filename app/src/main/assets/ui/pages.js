@@ -111,8 +111,8 @@ function xpCard(X) {
 /** the Now card, updated in place every second: only the progress moves; the cover is drawn again only when the song changes (it used to blink to its letter every second) */
 export function paintNow(b) {
   const list = (U.now || []).filter(n => n.t);
-  const sig = list.map(n => [artKey(n.a, n.al, n.t), n.t, n.a, n.al, n.pkg, n.tracked, n.playing, n.loops, n.muted].join('|')).join('§');
-  if (b.dataset.sig === sig && b.children.length === list.length) {
+  const sig = list.map(n => [artKey(n.a, n.al, n.t), n.t, n.a, n.al, n.pkg, n.tracked, n.playing, n.loops, n.muted].join('|')).join('§') + (list.length ? '' : '§T' + JSON.stringify(U.tracker || null));
+  if (b.dataset.sig === sig && (b.children.length === list.length || !list.length)) {
     list.forEach((n, i) => { const bar = b.children[i].querySelector('.pg i'); if (bar) bar.style.width = (n.dur > 0 && n.pos >= 0 ? Math.min(100, n.pos / n.dur * 100) : 0).toFixed(1) + '%'; });
     return;
   }
@@ -120,10 +120,19 @@ export function paintNow(b) {
 }
 /** an artist's name from their picture key (for the list of your artist pictures) */
 export function artistOfKey(k) { const r = range('all', Date.now(), 1), T = tops(r.from, r.to); const a = T.artists.find(x => x.art === k); return a ? a.name : ''; }
+/** nothing playing: the tracker itself, so you can see it is on and which music apps it follows (phone only) */
+function trackerHtml() {
+  const T = U.tracker; if (!T || U.ST.dev === 'pc') return '';
+  const pl = (T.players || []), on = T.on;
+  const doors = [T.access ? 'Accessibility ✓' : 'Accessibility off', T.listener ? 'Notification access ✓' : 'Notification access off'].join(' · ');
+  const apps = pl.length ? pl.map(p => `${esc(p.name)}${p.playing ? ' (playing)' : ''}${p.tracked ? '' : ' (not counted: More › Apps)'}`).join(', ') : 'no music app open yet';
+  return `<div class="now trk${on ? '' : ' off'}"><div class="in"><span class="tx"><small><i></i>${on ? 'Tracker on · waiting for music' : 'Tracker off'}</small><b>${on ? (pl.length ? 'Following ' + esc(pl.map(p => p.name).join(', ')) : 'Play a song in any music app') : 'Turn on Accessibility to start counting'}</b><span>${doors}</span><span class="tip" style="display:block;margin-top:4px">${on ? 'Music apps seen: ' + apps : ''}</span></span>${on ? '' : `<button class="btn small" data-act="open" data-arg="access">Set up</button>`}</div></div>`;
+}
 export function nowHtml() {
   const list = (U.now || []).filter(n => n.t);
+  if (!list.length) return trackerHtml();
   return list.map(n => { const k = artKey(n.a, n.al, n.t), p = n.dur > 0 && n.pos >= 0 ? Math.min(100, n.pos / n.dur * 100) : 0;
-    return `<div class="now${n.playing ? '' : ' paused'}"><div class="bgart" style="background-image:url('${esc(MOCK ? window.LNMockArt(k) : (U.ST.base || '') + 'art/' + k)}')"></div><div class="in"><span class="cv">${coverHtml(k, n.t)}</span><span class="tx"><small><i></i>${!n.tracked ? 'Not tracked (this app is off)' : n.playing ? 'Tracking now' + (n.loops ? ` · loop ${n.loops + 1}` : '') : 'Paused'}${n.muted ? ' · muted' : ''}</small><b>${esc(n.t)}</b><span>${esc(n.a)}${n.al ? ' · ' + esc(n.al) : ''}</span><div class="pg"><i style="width:${p.toFixed(1)}%"></i></div></span>${appIcon(n.pkg, appName(n.pkg))}</div></div>`; }).join('');
+    return `<div class="now${n.playing ? '' : ' paused'}"><div class="bgart" style="background-image:url('${esc(MOCK ? window.LNMockArt(k) : (U.ST.base || '') + 'art/' + k)}')"></div><div class="in"><span class="cv">${coverHtml(k, n.t)}</span><span class="tx"><small><i></i>${!n.tracked ? 'Not tracked (this app is off)' : n.playing ? 'Tracking now · ' + esc(appName(n.pkg)) + (n.loops ? ` · loop ${n.loops + 1}` : '') : 'Paused'}${n.muted ? ' · muted' : ''}</small><b>${esc(n.t)}</b><span>${esc(n.a)}${n.al ? ' · ' + esc(n.al) : ''}</span><div class="pg"><i style="width:${p.toFixed(1)}%"></i></div></span>${appIcon(n.pkg, appName(n.pkg))}</div></div>`; }).join('');
 }
 
 // ===================================================== HOME =====================================================

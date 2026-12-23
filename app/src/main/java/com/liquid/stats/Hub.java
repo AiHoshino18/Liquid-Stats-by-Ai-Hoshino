@@ -251,6 +251,20 @@ final class Hub implements MediaSessionManager.OnActiveSessionsChangedListener {
     }
 
     // ---------------- what plays now ----------------
+    /** for the Stats page: is the tracker on, through which doors, and which players it follows right now (app, playing or not, counted or not) */
+    static String statusJson(Context ctx) {
+        Hub x = I; StringBuilder j = new StringBuilder("{\"on\":").append(running()).append(",\"access\":").append(Access.on || Access.enabled(ctx))
+            .append(",\"listener\":").append(Watch.access(ctx)).append(",\"players\":[");
+        if (x != null) { boolean first = true;
+            for (Map.Entry<String, MediaController> e : new ArrayList<>(x.ctrls.entrySet())) {
+                MediaController mc = e.getValue(); String pk = mc.getPackageName(); boolean pl = false;
+                try { PlaybackState s = mc.getPlaybackState(); pl = s != null && s.getState() == PlaybackState.STATE_PLAYING; } catch (Throwable ignored) { }
+                if (!first) j.append(','); first = false;
+                j.append("{\"pkg\":").append(Json.quote(pk)).append(",\"name\":").append(Json.quote(x.label(pk))).append(",\"playing\":").append(pl).append(",\"tracked\":").append(x.tracked(pk)).append('}');
+            }
+        }
+        return j.append("]}").toString();
+    }
     static String nowJson() {
         Hub x = I; if (x == null || x.tracker == null) return "[]";
         return x.tracker.nowJson(SystemClock.elapsedRealtime());

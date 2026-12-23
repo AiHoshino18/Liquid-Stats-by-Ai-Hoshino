@@ -86,7 +86,8 @@
     action: (a, arg) => {
       const ev = (n, d) => setTimeout(() => window.lnEvent && window.lnEvent(n, d), 60);
       switch (a) {
-        case 'now': return JSON.stringify([{ pkg: 'com.spotify.music', t: 'Idol', a: 'Starlight Stage', al: 'Shining Sign', playing: true, pos: (Date.now() / 1000 % 200) * 1000, dur: 213000, ms: 61000, tracked: true, muted: false, loops: 1 }]);
+        case 'tracker': return JSON.stringify({ on: q.get('trk') !== 'off', access: q.get('trk') !== 'off', listener: true, players: [{ pkg: 'com.spotify.music', name: 'Spotify', playing: false, tracked: true }, { pkg: 'com.google.android.apps.youtube.music', name: 'YouTube Music', playing: false, tracked: true }] });
+        case 'now': if (q.get('now') === 'none') return '[]'; return JSON.stringify([{ pkg: 'com.spotify.music', t: 'Idol', a: 'Starlight Stage', al: 'Shining Sign', playing: true, pos: (Date.now() / 1000 % 200) * 1000, dur: 213000, ms: 61000, tracked: true, muted: false, loops: 1 }]);
         case 'apps': ev('apps', { seen: [{ p: 'com.spotify.music', n: 'Spotify', plays: 5000 }, { p: 'org.videolan.vlc', n: 'VLC', plays: 0 }, { p: 'com.google.android.youtube', n: 'YouTube', plays: 0 }], installed: INSTALLED.map(([p, n, m, v]) => ({ p, n, music: !!m, video: !!v, d: dec(p) })), decided: {}, unknown: DEF.trackUnknown }); return '';
         case 'setApp': { const o = JSON.parse(arg); const rm = (k, p) => DEF[k] = DEF[k].split(',').filter(x => x && x !== p).join(','); rm('allow', o.p); rm('block', o.p); if (o.mode === 'track') DEF.allow += ',' + o.p; if (o.mode === 'block') DEF.block += ',' + o.p; return String(dec(o.p)); }
         case 'syncInfo': case 'syncNewCode': return JSON.stringify({ on: DEF.syncOn, running: DEF.syncOn, ip: '192.168.1.24', port: 8765, code: DEF.syncCode, last: now - 3600e3, dev: 'Desk PC', got: 30, sent: 120 });
