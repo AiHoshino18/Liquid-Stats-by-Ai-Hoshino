@@ -3,4 +3,6 @@
     <string name="app_name">Liquid Stats</string>
     <string name="w_today">Today: minutes, plays and your song of the day</string>
     <string name="w_week">Your top artists of the last 7 days</string>
+    <string name="access_desc">Liquid Stats sees which songs your music apps play and keeps counting in the background. It only listens for music notifications. It never reads your screen, your messages or what you type.</string>
+    <string name="access_summary">Keeps the music tracker running</string>
 </resources>

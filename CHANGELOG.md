@@ -2,6 +2,18 @@
 
 ## 10.0 update: a sharper listener
 
+- **The playing song's cover no longer blinks.** The Now card on Stats used to be drawn again every second, so its cover flashed back to the letter placeholder each time. Now only the progress line moves; the card is redrawn only when the song changes, and covers that loaded once show at once.
+- **Top, Insights, History and Levels open again.** A code comment had swallowed these pages, so those tabs showed the Stats page.
+- **Delete history down to the hour** (More › Delete history): the last hour, the last 24 hours, today, this week, the last 7 days, this month, the last 30 days, this year, any two dates and times, or everything. Each choice shows how many plays it removes and asks first.
+- **Smart artists** (More › Smart artists), like Liquid Dark: Smart artist grouping (spellings of one artist are one artist, every artist of a collab or feat. song gets the play), on by default on the phone and now on the PC too.
+- **Your own artist pictures:** open an artist › Picture › choose a photo or GIF, or pick a song file and the cover built into it is used (MP3, FLAC, M4A, OGG). On the phone and the PC. Without one, an artist shows the cover of one of their songs.
+- **Details from the internet removed:** no more lookups on iTunes or Deezer. Covers come from the music apps, artist pictures from you. The Genres list went with it.
+- **Songs are counted even when Android stops the listener.** The tracker now lives as long as the app does (like Liquid Dark's tracker inside its playback service), kept alive by the tracking note, and it finds players three ways: Android's list of players, a music app's notification, and the new Accessibility switch. While something plays its place is saved every 5 seconds, and playing apps are checked every 5 seconds too, so a phone that forgets to say "next song" no longer stops the count.
+- **Setup starts with Accessibility** (with screenshots of every tap). Android 13+ locks it for apps from GitHub until "Allow restricted settings"; after that every other switch works and Liquid Stats takes you straight to each one. Notification access comes second.
+- **The tracking note is built in:** always on, no switch. Hiding it in Android's settings does not stop the tracking.
+- **GIFs as your profile picture:** More › You & look › Add a photo or GIF. A GIF keeps moving (phone and PC).
+- **Credits GIF on the PC fixed:** the Windows app read the wrong field of pics.json, so no picture (the credits GIF too) ever showed there.
+- **Credits GIF sized like Liquid Dark:** the whole GIF in a dashed frame under the credits, at most 260 px tall, never cropped.
 - **Players your phone forgot to announce are still counted.** Some phones (ColorOS / OxygenOS, MIUI, One UI) do not always tell apps when a music player starts. Liquid Stats now also finds the player through its music notification, and checks the list of players about once a minute, so songs are not missed.
 - **One listen stays one play.** Many players say "no state" for a moment between songs or while loading; that used to end the play there and split one listen into two. Only a real stop ends it now (on Windows too).
 - **The tracker connects once.** After Android stops and restarts it, it no longer listens twice.

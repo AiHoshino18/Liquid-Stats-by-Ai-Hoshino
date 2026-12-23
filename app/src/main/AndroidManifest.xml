@@ -54,10 +54,22 @@
             </intent-filter>
         </service>
 
+        <!-- Accessibility (the first setup step): keeps the tracker running and follows music notifications; notification events only -->
+        <service
+            android:name=".Access"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/access" />
+        </service>
+
         <service android:name=".Watch" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service android:name=".Keep" android:exported="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps the music listening tracker running on phones that close background apps (you turn it on in Background protection)" />
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps the music listening tracker running on phones that close background apps (always on)" />
         </service>
 
         <receiver android:name=".Receivers$Install" android:exported="false" />

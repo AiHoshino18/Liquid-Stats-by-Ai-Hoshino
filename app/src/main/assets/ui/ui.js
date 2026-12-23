@@ -8,7 +8,7 @@ export const K = { blue: '#0A84FF', purple: '#BF5AF2', green: '#30D158', orange:
 export const U = {
   S: JSON.parse(LN.get()), ST: JSON.parse(LN.status()),
   ready: false, period: 'week', ref: Date.now(), topKind: 'songs', topSort: 'plays', histFilter: 'all', histQuery: '', histShown: 150, detailPeriod: 'all',
-  apps: null, sync: null, now: [], importing: null,
+  apps: null, sync: null, now: [], importing: null, artV: {}, apics: new Set(),
 };
 U.period = U.S.period || 'week';
 export { esc };
@@ -44,15 +44,18 @@ const GRADS = [['#64D2FF', '#5E5CE6'], ['#BF5AF2', '#FF375F'], ['#FF9F0A', '#FF3
 /** a soft gradient that stands in for a missing cover (the same name always gets the same colours) */
 export const gradOf = name => { const g = GRADS[hash(name) % GRADS.length]; return `linear-gradient(135deg,${g[0]},${g[1]})`; };
 const initials = name => String(name || '?').replace(/[(\[].*$/, '').trim().split(/\s+/).slice(0, 2).map(w => [...w][0] || '').join('').toUpperCase() || '♪';
-export const artUrl = key => !key ? '' : MOCK ? (window.LNMockArt ? window.LNMockArt(key) : '') : (U.ST.base || '') + 'art/' + key;
+export const artUrl = key => !key ? '' : MOCK ? (window.LNMockArt ? window.LNMockArt(key) : '') : (U.ST.base || '') + 'art/' + key + (U.artV[key] ? '?v=' + U.artV[key] : '');
+/** covers that already loaded once: drawn straight away next time (no letter placeholder blinking in between) */
+const ARTOK = window.LSArtOk || (window.LSArtOk = new Set());
 /** the cover key of a play (the one the phone stored, or the one the details lookup uses) */
 export const playArt = p => p.art || artKey(p.a, p.al, p.t);
 /** <img> on a gradient with initials: the picture fades in when the phone has it (or finds it online later) */
-export function coverHtml(key, name) {
-  const u = artUrl(key);
-  return `<em class="ini" style="background:${gradOf(name)}">${esc(initials(name))}</em>${u ? `<img loading="lazy" decoding="async" data-ak="${esc(key)}" src="${esc(u)}" alt="" onload="this.classList.add('ok')" onerror="this.classList.remove('ok')">` : ''}`;
+export function coverHtml(key, name, fb) {
+  const u = artUrl(key), f = fb && fb !== key ? artUrl(fb) : '';
+  // fb: a second picture to try (an artist without their own picture shows the cover of their most played song)
+  return `<em class="ini" style="background:${gradOf(name)}">${esc(initials(name))}</em>${u ? `<img${ARTOK.has(u) ? ' class="ok"' : ' loading="lazy"'} decoding="async" data-ak="${esc(key)}"${f ? ` data-fb="${esc(f)}"` : ''} src="${esc(u)}" alt="" onload="this.classList.add('ok');window.LSArtOk.add(this.getAttribute('src'))" onerror="this.classList.remove('ok');if(this.dataset.fb){const f=this.dataset.fb;this.removeAttribute('data-fb');this.src=f}">` : ''}`;
 }
-export const artistCover = name => coverHtml(artistArtKey(name), name);
+export const artistCover = (name, fb) => coverHtml(artistArtKey(name), name, fb);
 export const iconUrl = pkg => MOCK ? '' : (U.ST.base || '') + 'icon/' + encodeURIComponent(pkg);
 export const appIcon = (pkg, name) => { const u = iconUrl(pkg); return `<span class="app" style="background:${gradOf(name || pkg)}">${u ? `<img loading="lazy" src="${esc(u)}" alt="" onerror="this.remove()">` : `<b>${esc(initials(name || pkg))}</b>`}</span>`; };
 

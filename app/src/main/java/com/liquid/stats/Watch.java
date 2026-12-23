@@ -27,8 +27,8 @@ public class Watch extends JobService {
         try { NotificationListenerService.requestRebind(new ComponentName(c, Listener.class)); Log.w("tracker was stopped: asked Android to start it again"); } catch (Throwable e) { Log.w("rebind: " + e); }
     }
     @Override public boolean onStartJob(JobParameters p) {
-        P.init(this); rebind(this); Widgets.changed(this);
-        if (P.b("keepAlive")) Keep.start(this);
+        P.init(this); Hub.wake(this); rebind(this); Widgets.changed(this);
+        Keep.start(this);   // always on: the tracker stops on many phones without it
         new Thread(() -> { Backup.auto(this); jobFinished(p, false); }).start();
         return true;
     }

@@ -69,12 +69,12 @@
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${a},85%,62%)"/><stop offset="1" stop-color="hsl(${b},80%,38%)"/></linearGradient><radialGradient id="r" cx=".${20 + c % 60}" cy=".3" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="100" height="100" fill="url(#g)"/><circle cx="${30 + c % 40}" cy="${55 + c % 25}" r="${18 + c % 20}" fill="hsl(${(a + 180) % 360},90%,70%)" opacity=".45"/><rect width="100" height="100" fill="url(#r)"/></svg>`); };
 
   const DEF = { track: true, trackUnknown: false, allow: '', block: 'com.google.android.youtube,com.android.chrome', podcasts: false, tidy: true, countRule: 0, minPlay: 30, keepSec: 5, loopCap: 10, muteStop: true, batteryStop: false, keepAlive: false,
-    name: 'Ai', accent: 0, gami: true, weekStart: 1, sortBy: 'plays', period: 'week', hour24: false, reduceMotion: false, online: true, wifiOnly: false, previews: true,
+    name: 'Ai', accent: 0, gami: true, weekStart: 1, sortBy: 'plays', period: 'week', hour24: false, reduceMotion: false, online: false, wifiOnly: false, previews: false,
     aliases: '{}', hidden: '[]', mergeVersions: true, mergeLive: false, splitArtists: true, syncOn: false, syncCode: '482913', syncPort: 8765, autoBackup: 0, lastBackup: now - 2 * 864e5,
     setupDone: true, seenPopup: 0, seenSplash: 0, lastUpdateCheck: 0, photo: false, firstRun: now - days * 864e5 };
-  const q = new URLSearchParams(location.search), done = (q.get('done') || 'listener,battery').split(',');
+  const q = new URLSearchParams(location.search), done = (q.get('done') || 'access,listener,battery').split(',');
   if (q.get('setup')) DEF.setupDone = false;
-  const ST = { listener: done.includes('listener'), running: true, version: '10.0', build: 1000, repo: 'ai-hoshino/Liquid-Stats-by-Ai-Hoshino', maker: 'OnePlus', model: 'Preview', sdk: 35, notif: true, battery: done.includes('battery'),
+  const ST = { access: done.includes('access'), listener: done.includes('listener'), running: true, version: '10.0', build: 1000, repo: 'ai-hoshino/Liquid-Stats-by-Ai-Hoshino', maker: 'OnePlus', model: 'Preview', sdk: 35, notif: true, battery: done.includes('battery'),
     install: true, restricted: q.get('rs') || 'allowed', photo: false, base: '', count: P.length, backups: true, autostart: true, dev: 'phone', pics: {} };
   const INSTALLED = [['com.spotify.music', 'Spotify', 1, 0], ['com.google.android.apps.youtube.music', 'YouTube Music', 1, 0], ['com.liquid.flacplayer', 'Liquid Dark', 1, 0], ['com.apple.android.music', 'Apple Music', 1, 0],
     ['com.google.android.youtube', 'YouTube', 0, 1], ['com.android.chrome', 'Chrome', 0, 1], ['com.whatsapp', 'WhatsApp', 0, 1], ['com.soundcloud.android', 'SoundCloud', 1, 0], ['org.videolan.vlc', 'VLC', 0, 0]];

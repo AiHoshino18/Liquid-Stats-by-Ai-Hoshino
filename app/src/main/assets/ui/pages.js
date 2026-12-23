@@ -26,7 +26,7 @@ export function tops(from, to) {
   for (const p of playsIn(from, to)) {
     const i = info(p);
     bump(m.songs, i.song, () => ({ kind: 'song', name: i.title, sub: i.artistNames.join(', '), art: playArt(p) }), p);
-    i.artists.forEach((a, j) => bump(m.artists, a, () => ({ kind: 'artist', name: i.artistNames[j], sub: '', art: artistArtKey(i.artistNames[j]), round: true, songs: new Set() }), p).songs.add(i.song));
+    i.artists.forEach((a, j) => bump(m.artists, a, () => ({ kind: 'artist', name: i.artistNames[j], sub: '', art: artistArtKey(i.artistNames[j]), fb: playArt(p), round: true, songs: new Set() }), p).songs.add(i.song));
     if (i.album) bump(m.albums, i.album, () => ({ kind: 'album', name: i.albumName, sub: i.artistNames[0], art: playArt(p) }), p);
     const g = genreOf(p); if (g) bump(m.genres, g, () => ({ kind: 'genre', name: g, sub: '', art: '', artists: new Set() }), p).artists.add(i.artistNames[0]);
     const src = p.src || p.dev || 'import'; bump(m.apps, src, () => ({ kind: 'app', name: appName(src), sub: '', app: true }), p);
@@ -49,7 +49,7 @@ export function periodBar() {
 }
 const chg = (cur, prev) => { if (prev == null) return ''; const c = pctChange(cur, prev); if (c == null) return cur > 0 ? `<span class="up">new</span>` : ''; return `<span class="${c >= 0 ? 'up' : 'down'}">${c >= 0 ? '▲' : '▼'} ${Math.abs(c)}%</span>`; };
 const stat = (label, val, sub, color, wide) => `<div class="stat${wide ? ' wide' : ''}" style="--g:${color}"><small>${esc(label)}</small><b>${val}</b><span>${sub || '&nbsp;'}</span></div>`;
-const coverEl = e => e.app ? appIcon(e.id, e.name) : e.kind === 'genre' ? `<em class="ini" style="background:${gradOf(e.name)}">${IC.disc}</em>` : coverHtml(e.art, e.name);
+const coverEl = e => e.app ? appIcon(e.id, e.name) : e.kind === 'genre' ? `<em class="ini" style="background:${gradOf(e.name)}">${IC.disc}</em>` : coverHtml(e.art, e.name, e.fb);
 export const goAttr = e => `data-open="${e.kind}" data-key="${esc(e.id)}"`;
 const railItem = (e, n) => `<button class="cov${e.round ? ' round' : ''}" ${goAttr(e)}><span class="im">${coverEl(e)}<span class="n">${n}</span></span><b>${esc(e.name)}</b><span>${e.sub ? esc(e.sub) + ' · ' : ''}${plural(e.plays, 'play')}</span></button>`;
 const rail = (title, list, kind) => list.length ? `<div class="secthead"><h3>${esc(title)}</h3><button data-act="seeAll" data-arg="${kind}">See all</button></div><div class="rail">${list.slice(0, 12).map((e, i) => railItem(e, i + 1)).join('')}</div>` : '';
@@ -108,6 +108,18 @@ function xpCard(X) {
 }
 
 // ===================================================== now playing =====================================================
+/** the Now card, updated in place every second: only the progress moves; the cover is drawn again only when the song changes (it used to blink to its letter every second) */
+export function paintNow(b) {
+  const list = (U.now || []).filter(n => n.t);
+  const sig = list.map(n => [artKey(n.a, n.al, n.t), n.t, n.a, n.al, n.pkg, n.tracked, n.playing, n.loops, n.muted].join('|')).join('§');
+  if (b.dataset.sig === sig && b.children.length === list.length) {
+    list.forEach((n, i) => { const bar = b.children[i].querySelector('.pg i'); if (bar) bar.style.width = (n.dur > 0 && n.pos >= 0 ? Math.min(100, n.pos / n.dur * 100) : 0).toFixed(1) + '%'; });
+    return;
+  }
+  b.dataset.sig = sig; b.innerHTML = nowHtml();
+}
+/** an artist's name from their picture key (for the list of your artist pictures) */
+export function artistOfKey(k) { const r = range('all', Date.now(), 1), T = tops(r.from, r.to); const a = T.artists.find(x => x.art === k); return a ? a.name : ''; }
 export function nowHtml() {
   const list = (U.now || []).filter(n => n.t);
   return list.map(n => { const k = artKey(n.a, n.al, n.t), p = n.dur > 0 && n.pos >= 0 ? Math.min(100, n.pos / n.dur * 100) : 0;
@@ -140,7 +152,7 @@ export function home() {
 }
 
 // ===================================================== TOP =====================================================
-const KINDS = [['songs', 'Songs'], ['artists', 'Artists'], ['albums', 'Albums'], ['genres', 'Genres'], ['apps', 'Apps']];
+const KINDS = [['songs', 'Songs'], ['artists', 'Artists'], ['albums', 'Albums'], ['apps', 'Apps']];   // v10.1: no Genres (they came from Details from the internet, which is gone)
 const ALLR = { songs: 'songs', artists: 'artists', albums: 'albums', genres: 'genres' };
 export function topPage() {
   let s = `<div class="hello"><span><h1>Top</h1><p>Your charts, ranked by plays${U.topSort === 'time' ? ' (by time now)' : ''}</p></span></div>`;
@@ -148,7 +160,7 @@ export function topPage() {
   s += periodBar() + `<div class="chips">${KINDS.map(([k, l]) => `<button class="${U.topKind === k ? 'on' : ''}" data-act="topKind" data-arg="${k}">${l}</button>`).join('')}<button class="${U.topSort === 'time' ? 'on' : ''}" data-act="topSort" style="margin-left:auto">${IC.clock} Time</button></div>`;
   s += `<div class="search"><input type="search" id="topq" placeholder="Search ${esc(KINDS.find(k => k[0] === U.topKind)[1].toLowerCase())}" value="${esc(U.topQuery || '')}"></div>`;
   const r = curRange(), pr = prevRange(), T = tops(r.from, r.to), list = sortBy(T[U.topKind], U.topSort);
-  if (!list.length) return s + emptyBox('Nothing here yet', U.topKind === 'genres' ? 'Genres come from the details found online (More › Details from the internet).' : 'No plays in this period.');
+  if (!list.length) return s + emptyBox('Nothing here yet', U.topKind === 'genres' ? 'No genres yet.' : 'No plays in this period.');
   const before = pr ? new Map(sortBy(tops(pr.from, pr.to)[U.topKind], U.topSort).map((e, i) => [e.id, i + 1])) : null;
   const R = ALLR[U.topKind] ? allRanks()[ALLR[U.topKind]] : null, mx = list[0] ? (U.topSort === 'time' ? list[0].ms : list[0].plays) : 1;
   s += `<div class="setcard" id="toplist">${list.slice(0, 200).map((e, i) => {
@@ -273,13 +285,13 @@ export function detailPage(kind, key) {
   const by = kind === 'song' ? i0.artistNames.join(', ') : kind === 'album' ? i0.artistNames[0] : kind === 'artist' ? (d.topSongs[0] ? 'Most played: ' + d.topSongs[0].name : '') : kind === 'genre' ? d.topArtists.slice(0, 3).map(a => a.name).join(', ') : '';
   const art = kind === 'artist' ? artistArtKey(name) : kind === 'song' || kind === 'album' ? (d.art || playArt(p0)) : '';
   const m = metaFor(kind, key, d) || {};
-  const big = kind === 'app' ? appIcon(key, name) : kind === 'genre' ? `<em class="ini" style="background:${gradOf(name)}">${IC.disc}</em>` : coverHtml(art, name);
+  const big = kind === 'app' ? appIcon(key, name) : kind === 'genre' ? `<em class="ini" style="background:${gradOf(name)}">${IC.disc}</em>` : coverHtml(art, name, kind === 'artist' ? ((d.topSongs[0] && d.topSongs[0].art) || d.art || playArt(p0)) : '');
   const label = { song: 'Song', artist: 'Artist', album: 'Album', genre: 'Genre', app: 'App' }[kind];
   let s = `<div class="top floating"><button class="gbtn" data-back="1">${IC.back}</button><span class="sp"></span><button class="gbtn" data-act="itemMenu" data-arg="${kind}|${esc(key)}">${IC.edit}</button></div>
   <div class="dhero${kind === 'artist' ? ' round' : ''}">${art ? `<div class="bgart" style="background-image:url('${esc(MOCK ? window.LNMockArt(art) : (U.ST.base || '') + 'art/' + art)}')"></div>` : `<div class="bgart" style="background:${gradOf(name)}"></div>`}
     <div class="big">${big}</div><h1>${esc(name)}</h1>${by ? `<div class="by">${esc(by)}</div>` : ''}
     <div class="meta">${label}${d.rank ? ' · #' + d.rank.rank + ' all time' : ''}${m.genre && kind !== 'genre' ? ' · ' + esc(m.genre) : ''}${m.release ? ' · ' + esc(String(m.release).slice(0, 4)) : ''}</div>
-    <div class="acts">${m.preview && U.S.previews ? `<button class="pill" data-act="preview" data-arg="${esc(m.preview)}">${IC.play} Preview</button>` : ''}${kind === 'song' || kind === 'album' || kind === 'artist' ? `<button class="pill" data-act="itemMenu" data-arg="${kind}|${esc(key)}">${IC.edit} Rename or merge</button>` : ''}</div></div>`;
+    <div class="acts">${kind === 'artist' ? `<button class="pill" data-act="artistPic" data-arg="${esc(name)}">${IC.user} Picture</button>` : ''}${kind === 'song' || kind === 'album' || kind === 'artist' ? `<button class="pill" data-act="itemMenu" data-arg="${kind}|${esc(key)}">${IC.edit} Rename or merge</button>` : ''}</div></div>`;
   s += `<div class="chips" style="justify-content:center">${DPER.map(([k, l]) => `<button class="${U.detailPeriod === k ? 'on' : ''}" data-act="dper" data-arg="${k}">${l}</button>`).join('')}</div>`;
   if (d.badge) s += `<div class="badge"><span class="ic">${IC.crown}</span><span><b>Top ${d.badge.pct}% ${label.toLowerCase()}</b><span>${esc(d.badge.text)}</span></span></div>`;
   if (kind !== 'app' && kind !== 'genre') s += `<div class="eng"><span class="ic">${IC.heart}</span><span class="l"><span>Engagement</span><b>${esc(d.engagement.label)}</b></span><span class="r"><b>${d.engagement.score}</b><span>${esc(d.engagement.sub)}</span></span></div>`;
@@ -305,7 +317,6 @@ export function detailPage(kind, key) {
   if (m.bpm) facts.push(['Tempo', m.bpm + ' BPM · ' + MOODS[moodOf(m.bpm)][0].toLowerCase()]);
   if (m.len) facts.push(['Length', fmtTime(m.len)]);
   if (m.tracks) facts.push(['Songs on it', m.tracks]);
-  if (m.fans) facts.push(['Fans on Deezer', Number(m.fans).toLocaleString()]);
   if (m.explicit) facts.push(['Explicit', 'yes']);
   if (facts.length) s += box(`${IC.info} Details`, `<div class="drow">${facts.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('')}</div>`);
   if (kind !== 'app') s += `<div class="stack" style="margin-top:10px"><button class="btn ghost" data-act="hideItem" data-arg="${kind}|${esc(key)}">${IC.eyeoff} Hide from stats</button></div>`;

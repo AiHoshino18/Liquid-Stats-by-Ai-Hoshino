@@ -15,11 +15,11 @@
 
 | | |
 |---|---|
-| **Tracks** | Every music app on your phone (through Notification access) and every player on your Windows PC (through Windows' own media sessions). Video apps, browsers, chats, podcasts and audiobooks start off; turn any of them on in More › Apps to track (All on / All off too). |
+| **Tracks** | Every music app on your phone (through Accessibility and Notification access) and every player on your Windows PC (through Windows' own media sessions). Video apps, browsers, chats, podcasts and audiobooks start off; turn any of them on in More › Apps to track (All on / All off too). |
 | **Counts honestly** | Real listening time: pauses, buffering and mute don't count. A play counts after 30 % (like Tempo) or Last.fm's rule. Loops (repeat one) and replays told apart, with a loop cap. Frozen players and wrong song lengths caught. The same song in two apps counted once. Nothing lost after a crash. |
 | **Top lists** | Songs, artists, albums, genres and apps for a day, week, month, year or all time, by plays or by time, with rank changes and all-time positions. |
 | **Detail pages** | For every song, artist, album, genre and app: plays, minutes, completion, skips, loops, engagement, first and last heard, peak, 12-month trend, heatmap, hours you play it, its top songs / albums / artists, a 30-second preview. Rename, merge or hide anything. |
-| **Insights** | Circadian rhythm, weekly pulse, listening quality score, mood mix (by tempo), sessions, new to you, on repeat, streaks, forgotten favourites, your listening personality, records and milestones. Share cards in six themes. |
+| **Insights** | Circadian rhythm, weekly pulse, listening quality score, sessions, new to you, on repeat, streaks, forgotten favourites, your listening personality, records and milestones. Share cards in six themes. |
 | **Wrapped** | An animated story of any period, with its own colours and motion. |
 | **Import / export** | Spotify, Apple Music, Last.fm (files or by user name), YouTube Music, ListenBrainz, Tempo, Liquid Dark, Maloja, scrobbler.log and CSV in; all of them out. The same play is never added twice. |
 | **More** | Levels, badges and a daily challenge, backups to Downloads, widgets, PC ↔ phone sync over Wi-Fi (signed with a pairing code). |
@@ -51,9 +51,10 @@ Anyway. That's why this README is going to be very honest with you. It's the one
 1. Open **Releases** on this page and download `liquid-stats.apk`.
 2. Open it and allow your browser to install apps when Android asks. If Play Protect warns you, tap **More details › Install anyway**. The whole code is right here.
 3. Open Liquid Stats. It walks you through the setup one card at a time, with your GIF and pictures of every tap:
-   1. **Notification access** (how it sees what plays). On Android 13 and newer it is locked for apps from GitHub until you allow **Restricted settings**; the cards show how, with **Back to step 1 / 2** buttons if a step didn't take.
-   2. **Run in the background** (so Android never stops the tracker).
-   3. **Background activity & auto launch** (your phone's own Battery usage switches; Liquid Stats opens that page for you).
+   1. **Accessibility** first (it keeps the tracker running and sees when a music app starts playing). On Android 13 and newer it is locked for apps from GitHub until you allow **Restricted settings**; the cards show how, with **Back to step 1 / 2** buttons if a step didn't take. After that every other switch works, and Liquid Stats takes you straight to each one.
+   2. **Notification access** (Android's own list of players, so a player without a notification is counted too).
+   3. **Run in the background** (so Android never stops the tracker).
+   4. **Background activity & auto launch** (your phone's own Battery usage switches; Liquid Stats opens that page for you).
 4. Updates come by themselves. An open app finds a new version within a second and downloads it; your update GIF shows with **OK**, and Android's own installer opens (the same way as Liquid Dark). Your history and settings stay.
 
 **Windows 10 / 11**
@@ -62,13 +63,13 @@ Anyway. That's why this README is going to be very honest with you. It's the one
 2. It starts with Windows and sits in the tray, tracking any player. Close the window and it keeps going; **Quit** is in the tray menu.
 3. To sync: on the phone, **More › PC app**, turn it on and read the code. On the PC, **More › Phone sync**, type the code. Same Wi-Fi, and both keep the same history.
 
-**Why Notification access?** Android tells apps what music is playing only through it. Liquid Stats reads what music apps play (title, artist, album, how long), never your messages, and nothing leaves your phone.
+**Why Accessibility and Notification access?** Android tells apps what music is playing only through these. Accessibility also keeps the tracker running on strict phones; Liquid Stats listens only for music notifications and never reads your screen or what you type. Liquid Stats reads what music apps play (title, artist, album, how long), never your messages, and nothing leaves your phone.
 
 ## Building it yourself
 
 Push this project to GitHub with `.github/workflows/liquid-stats.yml` (you keep it as Android.yml), `.github/workflows/windows.yml` (Windows.yml; the same file is in `desktop/`) and the two secrets `KEYSTORE_BASE64` and `KEYSTORE_PASSWORD`. Or upload the project zip on its own: the workflow unpacks it. The Android workflow tests the JavaScript and the Java, builds and signs the APK, publishes it on the **latest** release and the website, and open apps update themselves. The Windows workflow then builds the installer. Pictures go in the folders whose names end in `-pic` (`splash-pic`, `update-popup-gif-pic`, `notification-access-gif-pic`…): open apps show a new upload within a second or two.
 
-**Privacy.** Your history stays on your phone (and your PC, if you pair it). The app only makes small read-only requests to this project's GitHub page (is there a new version, are there new pictures), and, only if **Details from the internet** is on, looks up song, artist and album names on iTunes and Deezer for covers, genres and tempo.
+**Privacy.** Your history stays on your phone (and your PC, if you pair it). The app only makes small read-only requests to this project's GitHub page (is there a new version, are there new pictures). Nothing else goes online.
 
 ## A small honest note
 
@@ -86,7 +87,7 @@ Released under the [MIT License](LICENSE). Copyright (c) 2026 Ai Hoshino. You ma
 
 **Liquid Stats was created by Ai Hoshino ♡★.** All credit for the app goes to Ai Hoshino, and the credits are also shown in the app under More › About & credits.
 
-The listening rules follow the ideas of Tempo (not its code: Liquid Stats is an original app). Wrapped, the glass and the import formats come from my own Liquid Dark. Covers, genres and tempo from the iTunes Search API and Deezer, only when you turn that on.
+The listening rules follow the ideas of Tempo (not its code: Liquid Stats is an original app). Wrapped, the glass and the import formats come from my own Liquid Dark. Covers come from the music apps themselves; artist pictures are the ones you choose.
 
 Thank you to everyone who tests the app, reports bugs and shares ideas. Your reports are how the rough parts get smoother.
 

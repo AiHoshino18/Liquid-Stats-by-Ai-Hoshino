@@ -13,13 +13,14 @@ if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 protocol.registerSchemesAsPrivileged([{ scheme: 'ls', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
 const DATA = () => app.getPath('userData');
+const ART = () => path.join(DATA(), 'art');   // artist pictures you chose (art/KEY.me: a photo, a GIF or the cover inside a music file)
 let win = null, tray = null, store = null, tracker = null, helper = null, quitting = false;
 const log = []; const L = m => { log.push(new Date().toISOString() + ' ' + m); if (log.length > 400) log.shift(); };
 
 // ---------------- settings (the same names as on the phone) ----------------
 const DEF = { track: true, trackUnknown: false, allow: '', block: '', podcasts: false, tidy: true, countRule: 0, minPlay: 30, keepSec: 5, loopCap: 10, muteStop: true, keepAlive: false,
   name: '', gami: true, weekStart: 1, sortBy: 0, period: 'week', hour24: false, reduceMotion: false, online: true, wifiOnly: false, previews: true, aliases: '{}', hidden: '[]',
-  mergeVersions: true, mergeLive: false, splitArtists: false, syncOn: true, syncCode: '', syncPort: 8765, autoBackup: 2, lastBackup: 0, setupDone: true, seenPopup: 0, seenSplash: 0,
+  mergeVersions: true, mergeLive: false, splitArtists: true, syncOn: true, syncCode: '', syncPort: 8765, autoBackup: 2, lastBackup: 0, setupDone: true, seenPopup: 0, seenSplash: 0,
   haptic: false, hapticStrength: 1, firstRun: 0, phoneIp: '', syncLast: 0, syncDev: '', syncGot: 0, syncSent: 0, phoneSeq: 0, sentSeq: 0, apps: '{}' };
 let S = { ...DEF };
 const sPath = () => path.join(DATA(), 'settings.json');
@@ -91,8 +92,9 @@ async function pollPics() {
   if (!REPO || picBusy) return; picBusy = true;
   try {
     const r = await net.fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/pics.json?t=${Date.now() >> 10}`); if (!r.ok) return;
+    // pics.py writes each picture's name as 'file' (reading only 'name' left every picture, the credits GIF too, empty on the PC)
     const f = (await r.json()).folders || {}, changed = [];
-    for (const [d, v] of Object.entries(f)) { const st = (v && v.stamp) || 0; if ((pics[d] || {}).stamp !== st) { pics[d] = { name: v.name, stamp: st }; changed.push(d); } }
+    for (const [d, v] of Object.entries(f)) { const st = (v && v.stamp) || 0; if ((pics[d] || {}).stamp !== st) { pics[d] = { name: v.file || v.name, stamp: st }; changed.push(d); } }
     for (const d of Object.keys(pics)) if (!f[d]) { delete pics[d]; changed.push(d); }
     if (changed.length) event('pics', changed);
   } catch { } finally { picBusy = false; }
@@ -131,7 +133,7 @@ function install() { if (upd.state !== 'ready') return; quitting = true; spawn(u
 // ---------------- what the page asks (window.LN, the same as on the phone) ----------------
 let picked = [];
 function status() {
-  return { listener: true, running: !!helper || process.platform !== 'win32', version: VERSION, build: BUILD, repo: REPO, maker: 'PC', model: os.hostname(), sdk: 99, notif: true, battery: true, install: true,
+  return { access: true, listener: true, running: !!helper || process.platform !== 'win32', version: VERSION, build: BUILD, repo: REPO, maker: 'PC', model: os.hostname(), sdk: 99, notif: true, battery: true, install: true,
     restricted: 'allowed', photo: fs.existsSync(path.join(DATA(), 'photo.png')), base: '', count: store.count(), backups: true, autostart: app.getLoginItemSettings().openAtLogin, dev: 'pc',
     pics: Object.fromEntries(Object.entries(pics).map(([k, v]) => [k, v.stamp])) };
 }
@@ -148,6 +150,23 @@ function action(a, arg) {
     case 'saveFile': { const o = JSON.parse(arg); dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('downloads'), o.name) }).then(r => { if (r.canceled) return; fs.writeFileSync(r.filePath, o.b64 ? Buffer.from(o.b64, 'base64') : o.text); event('toast', 'Saved ' + path.basename(r.filePath)); }); return ''; }
     case 'shareImage': { const o = JSON.parse(arg); const f = path.join(app.getPath('pictures'), o.name); fs.writeFileSync(f, Buffer.from(o.b64, 'base64')); shell.showItemInFolder(f); event('toast', 'Saved to Pictures'); return ''; }
     case 'backupNow': backup(true); return '';
+    case 'artistPics': { try { return JSON.stringify(fs.readdirSync(ART()).filter(n => n.endsWith('.me')).map(n => n.slice(0, -3))); } catch { return '[]'; } }
+    case 'artistPic': {   // {key, mode: image | song | remove}: your photo or GIF, or the cover inside a music file
+      let o = {}; try { o = JSON.parse(arg); } catch { } const key = String(o.key || ''); if (!/^[0-9a-zA-Z_.-]{4,80}$/.test(key)) return '';
+      const file = path.join(ART(), key + '.me');
+      if (o.mode === 'remove') { try { fs.unlinkSync(file); } catch { } event('artChanged', { key, has: false }); return ''; }
+      const song = o.mode === 'song';
+      dialog.showOpenDialog(win, { filters: [song ? { name: 'Music files', extensions: ['mp3', 'flac', 'm4a', 'mp4', 'aac', 'alac', 'ogg', 'opus'] } : { name: 'Pictures and GIFs', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] }).then(r => {
+        if (r.canceled || !r.filePaths[0]) return;
+        try {
+          const b = fs.readFileSync(r.filePaths[0]), pic = song ? require('./lib/cover.cjs').coverOf(b) : b;
+          if (!pic || !pic.length) { event('toast', 'That song has no cover inside. Pick another one, or a picture.'); return; }
+          if (pic.length > 12 * 1024 * 1024) { event('toast', 'That picture is too big (12 MB at most)'); return; }
+          fs.mkdirSync(ART(), { recursive: true }); fs.writeFileSync(file, pic); event('artChanged', { key, has: true });
+        } catch (e) { event('toast', 'Could not use that file'); }
+      });
+      return '';
+    }
     case 'pickPhoto': dialog.showOpenDialog(win, { filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] }).then(r => { if (r.canceled) return; fs.copyFileSync(r.filePaths[0], path.join(DATA(), 'photo.png')); event('resume', {}); }); return '';
     case 'removePhoto': try { fs.unlinkSync(path.join(DATA(), 'photo.png')); } catch { } event('resume', {}); return '';
     case 'syncInfo': return JSON.stringify({ code: S.syncCode, ip: S.phoneIp, port: S.syncPort, last: S.syncLast, dev: S.syncDev, got: S.syncGot, sent: S.syncSent, pc: true, state: Sync.state() });
@@ -194,8 +213,9 @@ async function serve(req) {
   if (p === 'meta/all') return send('{}', 'application/json');
   if (p.startsWith('pic/')) { const b = await picBytes(p.slice(4)); return b ? send(b, MIME[path.extname(pics[p.slice(4)].name || '').toLowerCase()] || 'image/png') : send('', 'text/plain', 404); }
   if (p.startsWith('picked/')) { const f = picked[+p.slice(7)]; return f ? send(fs.readFileSync(f)) : send('', 'text/plain', 404); }
-  if (p === 'photo.png') { const f = path.join(DATA(), 'photo.png'); return fs.existsSync(f) ? send(fs.readFileSync(f), 'image/png') : send('', 'text/plain', 404); }
-  if (p.startsWith('art/') || p.startsWith('icon/')) return send('', 'text/plain', 404);
+  if (p === 'photo.png') { const f = path.join(DATA(), 'photo.png'); if (!fs.existsSync(f)) return send('', 'text/plain', 404); const b = fs.readFileSync(f); const t = b.slice(0, 3).toString() === 'GIF' ? 'image/gif' : b.slice(0, 4).toString() === 'RIFF' ? 'image/webp' : b[0] === 0xFF && b[1] === 0xD8 ? 'image/jpeg' : 'image/png'; return send(b, t); }   // a GIF profile picture keeps moving
+  if (p.startsWith('art/')) { const k = p.slice(4); const f = /^[0-9a-zA-Z_.-]{4,80}$/.test(k) ? path.join(ART(), k + '.me') : ''; if (!f || !fs.existsSync(f)) return send('', 'text/plain', 404); const b = fs.readFileSync(f); return send(b, b.slice(0, 3).toString() === 'GIF' ? 'image/gif' : b[0] === 0x89 ? 'image/png' : b.slice(0, 4).toString() === 'RIFF' ? 'image/webp' : 'image/jpeg'); }
+  if (p.startsWith('icon/')) return send('', 'text/plain', 404);
   const f = path.join(UI(), p || 'index.html');
   if (!f.startsWith(UI()) || !fs.existsSync(f)) return send('', 'text/plain', 404);
   return send(fs.readFileSync(f), MIME[path.extname(f).toLowerCase()]);

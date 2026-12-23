@@ -11,7 +11,8 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 
-/** "Stay alive" (Settings > Background protection): a quiet notification that keeps Liquid Stats running on phones that close apps in the background. Off by default. */
+/** The tracking note: a quiet notification that keeps Liquid Stats (and its tracker, Hub) running on phones that close apps in the background.
+ *  Always on and built in, with no switch: without it strict phones stop the tracker. If you hide the note in Android's settings it still keeps running. */
 public class Keep extends Service {
     static final String CH = "tracking";
     static void start(Context c) {
@@ -21,7 +22,6 @@ public class Keep extends Service {
 
     @Override public int onStartCommand(Intent i, int f, int id) {
         P.init(this);
-        if (!P.b("keepAlive")) { stopSelf(); return START_NOT_STICKY; }
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CH, "Tracking (stay alive)", NotificationManager.IMPORTANCE_MIN));
         PendingIntent pi = PendingIntent.getActivity(this, 3, new Intent(this, Main.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -30,8 +30,10 @@ public class Keep extends Service {
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE); else startForeground(7, n);
         } catch (Throwable e) { Log.w("keep start: " + e); stopSelf(); return START_NOT_STICKY; }
+        Hub.get(this);   // the tracker lives as long as this note does (like Liquid Dark's tracker inside its playback service)
         Watch.rebind(this);
         return START_STICKY;
     }
+    @Override public void onTaskRemoved(Intent i) { super.onTaskRemoved(i); Hub.flush(); start(this); }   // swiped away from Recent apps: keep counting
     @Override public IBinder onBind(Intent i) { return null; }
 }

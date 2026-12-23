@@ -17,11 +17,11 @@ final class P {
     static {
         // tracking: which apps, what counts
         d("track", true, "trackUnknown", false, "allow", "", "block", "", "podcasts", false, "tidy", true,
-          "countRule", 0, "minPlay", 30, "keepSec", 5, "loopCap", 10, "muteStop", true, "batteryStop", false, "keepAlive", false);
+          "countRule", 0, "minPlay", 30, "keepSec", 5, "loopCap", 10, "muteStop", true, "batteryStop", false, "keepAlive", true);   // kept only for old backups: the tracking note is always on now
         // you and the look
         d("name", "", "accent", 0, "gami", true, "weekStart", 1, "sortBy", "plays", "period", "week", "hour24", false, "reduceMotion", false, "haptic", true, "hapticStrength", 1);
-        // details from the internet (covers, genre, release date, BPM, 30 s previews)
-        d("online", true, "wifiOnly", false, "previews", true);
+        // v10.1: Details from the internet were removed (kept off only so old backups restore cleanly)
+        d("online", false, "wifiOnly", false, "previews", false);
         // library tidying (your own renames / merges are kept here, as JSON)
         d("aliases", "{}", "hidden", "[]", "mergeVersions", true, "mergeLive", false, "splitArtists", true);
         // PC sync and backups

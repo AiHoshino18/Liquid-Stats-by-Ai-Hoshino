@@ -28,8 +28,8 @@ public final class Receivers {
     /** the phone started (or this app was updated): the watchdog, the tracker and "stay alive" come back */
     public static class Boot extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
-            P.init(c); Watch.schedule(c); Watch.rebind(c); Widgets.changed(c);
-            if (P.b("keepAlive")) Keep.start(c);
+            P.init(c); Watch.schedule(c); Hub.wake(c); Watch.rebind(c); Widgets.changed(c);
+            Keep.start(c);   // always on
         }
     }
 }

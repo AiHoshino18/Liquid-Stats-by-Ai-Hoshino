@@ -56,11 +56,12 @@ public class Main extends Activity {
     private final LruCache<String, byte[]> icons = new LruCache<>(200);
     private volatile File updateApk; private volatile Parse.Update update;
     private String insets = "{\"top\":24,\"bottom\":16}";
-    private final List<File> picked = new ArrayList<>(); private byte[] pendingSave; private String pendingName;
+    private final List<File> picked = new ArrayList<>(); private byte[] pendingSave; private String pendingName; private volatile String pendingArt;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         P.init(this); live = this;
+        Keep.start(this);   // the tracking note is always on
         new Thread(() -> {   // after an update: its APK files go, and the "update ready" note too
             Remote.cleanInstalled(this);
             try { ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(42); } catch (Throwable ignored) { }
@@ -125,7 +126,7 @@ public class Main extends Activity {
                 new Thread(() -> { try (OutputStream o = out) { Store.get(this).dump(o, since); } catch (Throwable e) { Log.w("dump: " + e); } }, "dump").start();
                 return res("application/json", in);
             }
-            if (p.startsWith("/art/")) { File f = Art.any(this, p.substring(5)); if (f != null) return res("image/jpeg", new FileInputStream(f)); }
+            if (p.startsWith("/art/")) { File f = Art.any(this, p.substring(5)); if (f != null) return res(photoType(f), new FileInputStream(f)); }
             if (p.startsWith("/icon/")) {
                 String pkg = Uri.decode(p.substring(6)); byte[] png = icons.get(pkg);
                 if (png == null) { Bitmap bm = icon(getPackageManager().getApplicationIcon(pkg)); ByteArrayOutputStream o = new ByteArrayOutputStream(); bm.compress(Bitmap.CompressFormat.PNG, 100, o); png = o.toByteArray(); icons.put(pkg, png); }
@@ -133,7 +134,7 @@ public class Main extends Activity {
             }
             if (p.startsWith("/pic/")) { File f = Remote.cached(this, p.substring(5)); if (f != null) return res(mime(f.getName()), new FileInputStream(f)); }
             if (p.startsWith("/picked/")) { int i = Integer.parseInt(p.substring(8)); if (i >= 0 && i < picked.size()) return res("application/octet-stream", new FileInputStream(picked.get(i))); }
-            if (p.equals("/photo.png")) { File f = new File(getFilesDir(), "photo.png"); if (f.exists()) return res("image/png", new FileInputStream(f)); }
+            if (p.equals("/photo.png")) { File f = new File(getFilesDir(), "photo.png"); if (f.exists()) return res(photoType(f), new FileInputStream(f)); }
             if (p.equals("/meta/all")) return res("application/json", new ByteArrayInputStream(Store.get(this).allMeta().getBytes(StandardCharsets.UTF_8)));
         } catch (Throwable ignored) { }
         return new WebResourceResponse("text/plain", "UTF-8", 404, "Not found", new HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
@@ -165,7 +166,7 @@ public class Main extends Activity {
     }
     String status() {
         StringBuilder s = new StringBuilder("{");
-        kv(s, "listener", Watch.access(this)); kv(s, "running", Listener.connected());
+        kv(s, "access", Access.enabled(this)); kv(s, "listener", Watch.access(this)); kv(s, "running", Hub.running());
         kv(s, "version", BuildConfig.VERSION_NAME); kv(s, "build", BuildConfig.VERSION_CODE); kv(s, "repo", BuildConfig.REPO); kv(s, "maker", Build.MANUFACTURER); kv(s, "model", Build.MODEL); kv(s, "sdk", Build.VERSION.SDK_INT);
         kv(s, "notif", Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS));
         kv(s, "battery", ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()));
@@ -181,7 +182,7 @@ public class Main extends Activity {
     // ---------------- actions from the page ----------------
     public final class Bridge {
         @JavascriptInterface public String get() { return P.allJson(); }
-        @JavascriptInterface public void put(String k, String json) { P.putJson(k, json); Listener.refresh(); if ("keepAlive".equals(k)) { if (P.b("keepAlive")) Keep.start(Main.this); else Keep.stop(Main.this); } }
+        @JavascriptInterface public void put(String k, String json) { P.putJson(k, json); Listener.refresh(); }
         @JavascriptInterface public String status() { return Main.this.status(); }
         @JavascriptInterface public String action(String name, String arg) { try { return act(name, arg == null ? "" : arg); } catch (Throwable e) { Log.w(name + ": " + e); return ""; } }
     }
@@ -197,9 +198,10 @@ public class Main extends Activity {
                 }).start();
                 if (System.currentTimeMillis() - P.l("lastUpdateCheck") > 3600000L) h.postDelayed(() -> checkUpdate(false), 3000);
                 return "";
-            case "now": return Listener.nowJson();
+            case "now": return Hub.nowJson();
             case "open":
                 switch (arg) {
+                    case "access": open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); break;
                     case "listener":
                         if (Build.VERSION.SDK_INT >= 30) open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(this, Listener.class).flattenToString()));
                         else open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); break;
@@ -276,7 +278,22 @@ public class Main extends Activity {
             case "backupNow": new Thread(() -> { String n = Backup.run(this); if (n != null) { P.put("lastBackup", System.currentTimeMillis()); toast("Saved " + n + " in Downloads › Liquid Stats"); send("resume", "{}"); } else toast("Could not write the backup"); }).start(); return "";
 
             // details from the internet
-            case "meta": { Object o = Json.parse(arg); if (o instanceof List) Meta.askMany(this, (List<?>) o); else Meta.ask(this, Json.str(o, "kind"), Json.str(o, "a"), Json.str(o, "t"), Json.str(o, "al")); return ""; }
+            case "artistPics": {   // the artists that have a picture you chose
+                StringBuilder j = new StringBuilder("["); File[] fs = Art.dir(this).listFiles();
+                if (fs != null) for (File f : fs) { String n = f.getName(); if (!n.endsWith(".me") || f.length() == 0) continue; if (j.length() > 1) j.append(','); j.append(Json.quote(n.substring(0, n.length() - 3))); }
+                return j.append(']').toString();
+            }
+            case "artistPic": {   // {key, mode: image | song | remove}: your photo or GIF, or the cover inside a song file you pick
+                Object o = Json.parse(arg); final String key = Json.str(o, "key"), mode = Json.str(o, "mode");
+                if (!Art.okKey(key)) return "";
+                if ("remove".equals(mode)) { Art.mine(this, key).delete(); send("artChanged", "{\"key\":" + Json.quote(key) + ",\"has\":false}"); return ""; }
+                pendingArt = key;
+                h.post(() -> { try {
+                    if ("song".equals(mode)) startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("audio/*").addCategory(Intent.CATEGORY_OPENABLE), "A song with a cover"), 32);
+                    else startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), "Artist picture or GIF"), 31);
+                } catch (Throwable e) { toast("No app found to pick a file"); } });
+                return "";
+            }
 
             // you
             case "pickPhoto": h.post(() -> { try { startActivityForResult(Intent.createChooser(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), "Your photo"), 12); } catch (Throwable e) { toast("No gallery app found"); } }); return "";
@@ -376,17 +393,68 @@ public class Main extends Activity {
         }, "verify").start();
     }
 
+    private static byte[] readAll(InputStream in, int max) throws java.io.IOException {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[16384]; int n;
+        while ((n = in.read(b)) > 0) { o.write(b, 0, n); if (o.size() > max) throw new java.io.IOException("too big"); }
+        return o.toByteArray();
+    }
+    /** a moving picture: a GIF, or a WebP with an animation chunk */
+    static boolean moving(byte[] b) {
+        if (b == null || b.length < 16) return false;
+        if (b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8') return true;
+        if (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') { for (int i = 12; i < Math.min(b.length - 4, 64); i++) if (b[i] == 'A' && b[i + 1] == 'N' && b[i + 2] == 'I' && b[i + 3] == 'M') return true; }
+        return false;
+    }
+    private static String photoType(File f) {
+        byte[] h = new byte[16]; try (InputStream in = new java.io.FileInputStream(f)) { if (in.read(h) < 12) return "image/png"; } catch (Throwable e) { return "image/png"; }
+        if (h[0] == 'G' && h[1] == 'I' && h[2] == 'F') return "image/gif";
+        if (h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F') return "image/webp";
+        if ((h[0] & 0xff) == 0xFF && (h[1] & 0xff) == 0xD8) return "image/jpeg";
+        return "image/png";
+    }
+
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { super.onRequestPermissionsResult(code, p, r); send("resume", "{}"); }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == 12 && res == RESULT_OK && data != null && data.getData() != null) {
             try (InputStream in = getContentResolver().openInputStream(data.getData())) {
-                Bitmap b = BitmapFactory.decodeStream(in); if (b == null) throw new Exception("not a picture");
+                byte[] raw = readAll(in, 12 << 20);
+                if (moving(raw)) {   // a GIF (or a moving WebP) is kept as it is, so it keeps moving; the page shows it round and cropped to fit
+                    try (FileOutputStream o = new FileOutputStream(new File(getFilesDir(), "photo.png"))) { o.write(raw); }
+                    toast("GIF saved ♡"); send("resume", "{}"); return;
+                }
+                Bitmap b = BitmapFactory.decodeByteArray(raw, 0, raw.length); if (b == null) throw new Exception("not a picture");
                 int s = Math.min(b.getWidth(), b.getHeight()); Bitmap sq = Bitmap.createBitmap(b, (b.getWidth() - s) / 2, (b.getHeight() - s) / 2, s, s);
                 try (FileOutputStream o = new FileOutputStream(new File(getFilesDir(), "photo.png"))) { Bitmap.createScaledBitmap(sq, 384, 384, true).compress(Bitmap.CompressFormat.PNG, 100, o); }
                 toast("Photo saved ♡");
-            } catch (Throwable e) { toast("Could not use that picture"); }
+            } catch (Throwable e) { toast("Could not use that picture (GIFs up to 12 MB)"); }
+        }
+        if ((req == 31 || req == 32) && pendingArt != null) {   // an artist picture: a photo / GIF (31) or the cover inside a song file (32)
+            final String key = pendingArt; pendingArt = null;
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri u = data.getData();
+            new Thread(() -> {
+                try {
+                    byte[] b;
+                    if (req == 32) {
+                        android.media.MediaMetadataRetriever mr = new android.media.MediaMetadataRetriever();
+                        try { mr.setDataSource(this, u); b = mr.getEmbeddedPicture(); } finally { try { mr.release(); } catch (Throwable ignored) { } }
+                        if (b == null || b.length == 0) { toast("That song has no cover inside. Pick another one, or a photo."); return; }
+                    } else { try (InputStream in = getContentResolver().openInputStream(u)) { b = readAll(in, 12 << 20); } }
+                    if (!moving(b)) {   // a still picture: made square-ish and at most 768 px, so it stays small
+                        Bitmap bm = BitmapFactory.decodeByteArray(b, 0, b.length); if (bm == null) throw new Exception("not a picture");
+                        float k = Math.min(1f, 768f / Math.max(bm.getWidth(), bm.getHeight()));
+                        Bitmap sc = k < 1f ? Bitmap.createScaledBitmap(bm, Math.max(1, Math.round(bm.getWidth() * k)), Math.max(1, Math.round(bm.getHeight() * k)), true) : bm;
+                        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); sc.compress(Bitmap.CompressFormat.JPEG, 90, o); b = o.toByteArray();
+                    }
+                    File f = Art.mine(this, key), tmp = new File(f.getPath() + ".tmp");
+                    try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(b); }
+                    if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) throw new Exception("could not save"); }
+                    send("artChanged", "{\"key\":" + Json.quote(key) + ",\"has\":true}");
+                } catch (Throwable e) { toast("Could not use that file (pictures and GIFs up to 12 MB)"); }
+            }, "artist-pic").start();
+            return;
         }
         if (req == 21) {   // files to import: copied here, then the page reads them from /picked/N
             if (res != RESULT_OK || data == null) { send("picked", "[]"); return; }
